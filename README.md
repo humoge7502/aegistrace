@@ -55,3 +55,7 @@ pytest backend/tests -q
 
 See `docs/FINAL-REPORT.md` (VERIFIED / PROPOSED / UNVERIFIED classification of all
 claims), `docs/agent-state/PROJECT-STATE.md`, and `docs/tasks/TASK-BOARD.md`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
