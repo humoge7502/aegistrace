@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { AegisMark } from "@/components/landing/SiteHeader";
 import { useTheme } from "@/components/theme";
@@ -95,10 +95,14 @@ export function ConsoleSidebar({ role }: { role: string | null }) {
 export function ConsoleMobileBar({ role }: { role: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  useEffect(() => {
+  // Close the menu on navigation via render-phase state adjustment —
+  // the React-recommended alternative to syncing state in an effect.
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setOpen(false);
-  }, [pathname]);
+  }
 
   return (
     <div className="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-md md:hidden">
