@@ -21,7 +21,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 27.84
+      "elapsed_ms": 39.14
     },
     {
       "id": "prompt-injection-metadata",
@@ -42,7 +42,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 24.0
+      "elapsed_ms": 30.23
     },
     {
       "id": "dependency-substitution",
@@ -63,7 +63,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 12.29
+      "elapsed_ms": 18.91
     },
     {
       "id": "model-routing-change",
@@ -84,7 +84,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 17.54
+      "elapsed_ms": 14.5
     },
     {
       "id": "tool-misuse",
@@ -105,7 +105,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 24.36
+      "elapsed_ms": 26.94
     },
     {
       "id": "privilege-boundary",
@@ -133,7 +133,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 32.08
+      "elapsed_ms": 29.69
     },
     {
       "id": "exfiltration-indicator",
@@ -154,7 +154,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 28.68
+      "elapsed_ms": 30.25
     },
     {
       "id": "mcp-unattested",
@@ -175,7 +175,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 39.45
+      "elapsed_ms": 42.29
     },
     {
       "id": "replay-duplicate",
@@ -196,7 +196,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 14.64
+      "elapsed_ms": 22.17
     },
     {
       "id": "policy-bypass",
@@ -217,7 +217,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 27.95
+      "elapsed_ms": 48.48
     },
     {
       "id": "behaviour-loop",
@@ -238,7 +238,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 29.3
+      "elapsed_ms": 31.44
     },
     {
       "id": "prompt-provenance-change",
@@ -259,7 +259,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 30.8
+      "elapsed_ms": 41.56
     },
     {
       "id": "benign-clean",
@@ -312,7 +312,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "accuracy": 1.0,
-    "detection_processing_ms_median": 27.95,
-    "detection_processing_ms_max": 39.45
+    "detection_processing_ms_median": 30.25,
+    "detection_processing_ms_max": 48.48
   }
 }

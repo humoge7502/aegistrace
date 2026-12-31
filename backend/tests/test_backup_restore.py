@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import sqlite3
 import sys
@@ -30,6 +31,8 @@ def _seed(client, provisioned, ext="bk-run-1"):
 
 
 def test_backup_verify_restore_roundtrip(client, provisioned, test_env):
+    if os.environ.get("AEGISTRACE_TEST_DATABASE_URL"):
+        pytest.skip("SQLite-only backup path; PostgreSQL uses pg_dump + scripts/pg_restore_drill.py")
     admin = {"X-API-Key": provisioned["admin_key"]}
     _seed(client, provisioned)
     db_path = test_env / "test.db"

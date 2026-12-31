@@ -16,12 +16,29 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.app.core.config import get_settings
 
 
+def normalize_database_url(url: str) -> str:
+    """Route plain PostgreSQL URLs through the psycopg (v3) driver.
+
+    Accepts `postgres://…`, `postgresql://…` and `postgresql+psycopg://…`, so operators
+    do not have to remember the SQLAlchemy driver suffix (the `postgres` extra installs
+    `psycopg[binary]`). SQLite URLs are returned unchanged.
+    """
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 def make_engine(database_url: str | None = None) -> Engine:
-    url = database_url or get_settings().database_url
+    url = normalize_database_url(database_url or get_settings().database_url)
     kwargs: dict = {"future": True}
     if url.startswith("sqlite"):
         # 30s busy timeout: concurrent writers queue instead of failing with "database is locked"
         kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    elif url.startswith("postgresql"):
+        # recycle dead connections quietly (matters behind proxies / PG restarts)
+        kwargs["pool_pre_ping"] = True
     engine = create_engine(url, **kwargs)
 
     if url.startswith("sqlite"):

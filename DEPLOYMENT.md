@@ -46,7 +46,7 @@ All settings are environment variables prefixed `AEGISTRACE_`; see `.env.example
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DATABASE_URL` | SQLite `backend/data/aegistrace.db` | Use `postgresql+psycopg://...` in production |
+| `DATABASE_URL` | SQLite `backend/data/aegistrace.db` | Use PostgreSQL in production: `postgresql://…` (or `postgres://…`) is routed through psycopg v3 automatically; install with `pip install -e "./backend[postgres]"`. Validated against PostgreSQL 16 (full test suite + load probe + restore drill, see `docs/reports/V0.8-REPORT.md`) |
 | `SIGNING_KEY_PATH` | `backend/keys/at_ed25519.pem` | Mount a persistent volume; never in VCS |
 | `KEY_ID` | `aegistrace-dev-1` | Registry id of the initial key |
 | `BOOTSTRAP_KEY` | random, printed once | Set explicitly in non-interactive deploys |

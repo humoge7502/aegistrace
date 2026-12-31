@@ -58,6 +58,41 @@ jobs:
       - name: TypeScript SDK unit tests
         run: node --test test/
 
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: aegistrace_ci
+          POSTGRES_DB: aegistrace_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aegistrace_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AEGISTRACE_TEST_DATABASE_URL: postgresql+psycopg://postgres:aegistrace_ci@127.0.0.1:5432/aegistrace_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install backend with PostgreSQL driver
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "./backend[postgres]" -e ./sdk pytest pytest-timeout
+      - name: Migrations on PostgreSQL (alembic upgrade head)
+        working-directory: backend
+        env:
+          AEGISTRACE_DATABASE_URL: postgresql+psycopg://postgres:aegistrace_ci@127.0.0.1:5432/aegistrace_test
+        run: python -m alembic -c alembic.ini upgrade head
+      - name: Full test suite on PostgreSQL
+        run: pytest backend/tests -q
+
   dependency-audit:
     runs-on: ubuntu-latest
     steps:

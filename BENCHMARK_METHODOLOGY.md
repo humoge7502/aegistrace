@@ -85,6 +85,29 @@ broken `prev_hash` links) because writers read the chain head before acquiring a
 The fix (`_locked_tenant` flushes and takes the tenant write lock before reading) made the
 probe pass with chains valid; `backend/tests/test_concurrency.py` is the regression test.
 
+### 5b. PostgreSQL probe (v0.8)
+
+Same harness (`benchmarks/load_test.py`) against PostgreSQL 16 (`postgres:16-alpine` in
+Docker Desktop on the Windows build host, port-forwarded to 127.0.0.1; Alembic-migrated
+database; API in uvicorn on the host). Results: `docs/benchmarks/load-results-postgres.json`.
+
+| metric | PostgreSQL 16 | (SQLite reference) |
+|---|---|---|
+| requests / events / errors | 120 / 2,400 / 0 | 120 / 2,400 / 0 |
+| duration | 27.2 s | 6.4 s |
+| throughput | 88 events/s | 376 events/s |
+| latency p50 / p95 / p99 / max | 1.02 s / 4.50 s / 7.12 s / 9.50 s | 53 ms / 2.1 s / 3.2 s / 4.7 s |
+| raw chain valid after (rows) | true (2,400) | true (2,400) |
+| audit chain valid after | true | true |
+
+**Interpretation:** what this establishes is **correctness** — with 8 concurrent writers the
+tenant row-lock serialisation holds on PostgreSQL (no errors, no duplicate sequence
+numbers, both chains verify; the SQLite-only concurrency regression test also passes on PG).
+Throughput is not comparable to the SQLite number: every ORM statement is a round trip
+through Docker Desktop's port forward on Windows, and chain appends deliberately serialise
+per tenant. No pool sizing, batching or co-located deployment was tuned. Treat this as a
+smoke-level consistency probe for PostgreSQL, not a performance benchmark.
+
 ## Threats to validity (apply to all three)
 
 1. **Fixture/detector co-authorship.** The same authors wrote scenarios and detectors; an

@@ -124,6 +124,13 @@ Back up the key directory separately from the database, restrict filesystem acce
 - Concurrency: chain appends serialise per tenant; SQLite runs WAL + 30 s busy timeout so
   writers queue. A concurrent load probe is in `benchmarks/load_test.py` (see
   `BENCHMARK_METHODOLOGY.md`); its multi-second p95 tail on SQLite is expected.
+- PostgreSQL: install `psycopg[binary]` (`pip install -e "./backend[postgres]"`); plain
+  `postgresql://` URLs are routed to psycopg v3 automatically. Run migrations on PostgreSQL
+  with `cd backend && AEGISTRACE_DATABASE_URL=… python -m alembic -c alembic.ini upgrade head`
+  (validated on PG 16). Logical backup drill: `python scripts/pg_restore_drill.py
+  --database-url postgresql+psycopg://… --out backups/pg [--docker-container NAME]`.
+  Run the test suite against PostgreSQL with `AEGISTRACE_TEST_DATABASE_URL=postgresql+psycopg://… pytest backend/tests -q`
+  (150 passed + 1 SQLite-only backup test skipped).
 
 ## 7. Upgrading
 

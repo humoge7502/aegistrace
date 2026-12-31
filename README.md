@@ -14,6 +14,15 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.8 (added on top of v0.7)
+
+| Area | Capability |
+|---|---|
+| **PostgreSQL 16 validated** | Full backend suite on PostgreSQL (150 passed + 1 SQLite-only skip), `alembic upgrade head` from base on PG, CI `postgres` job |
+| **PG concurrency + load** | 8 concurrent writers × 2,400 events on PG: 0 errors, raw + audit chains valid (`docs/benchmarks/load-results-postgres.json`; round-trip-bound 88 ev/s — not a tuned benchmark) |
+| **PG restore drill** | `scripts/pg_restore_drill.py`: pg_dump → restore into sibling DB → row-count compare + chain verify → manifest (`docs/reports/pg-drill/`, `ok: true`) |
+| **Fix** | NUL/control characters in event ids now 422 (was a 500 on PostgreSQL); plain `postgresql://` URLs routed to psycopg v3; `pool_pre_ping` on PG |
+
 ## What's in v0.7 (added on top of v0.6)
 
 | Area | Capability |
@@ -114,20 +123,22 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.7-REPORT.md` · `docs/reports/V0.6-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.8-REPORT.md` · `docs/reports/V0.7-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.7.0)
+## Honest status (v0.8.0)
 
-**Verified in this repository:** 151 backend tests passing + 20 TypeScript SDK tests (19 unit + 1 live integration), AttackBench 14/14 + DetectionBench 12/12
+**Verified in this repository:** 151 backend tests passing (SQLite) and 150 passed + 1 SQLite-only skip on PostgreSQL 16 + 20 TypeScript SDK tests (19 unit + 1 live integration), AttackBench 14/14 + DetectionBench 12/12
 with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
 offline bundle/DSSE verification via CLI, SQLite backup/restore drill with chain
 verification, frontend build + live SSR smoke of all console pages, and a Playwright
 browser E2E (34 checks: API-key login, 13 pages, detection triage, investigation + note
 creation, console-user password login, session browsing, logout redirect, generic
 wrong-password error, MFA enrollment + TOTP prompt + code login, admin session revoke via
-proxy DELETE). Concurrent load probe: 2,400 events, 0 errors, chains valid (SQLite; 376 ev/s, p50 53 ms,
-p95 2.1 s). TypeScript SDK: 20/20 Node tests (live test ingests an execution and
-verifies chains). Full v0.7 specifics: `docs/reports/V0.7-REPORT.md`; v0.6:
+proxy DELETE). Concurrent load probe: 2,400 events, 0 errors, chains valid on SQLite (376 ev/s, p50
+53 ms, p95 2.1 s) and on PostgreSQL 16 (88 ev/s, p50 1.0 s, p95 4.5 s — round-trip-bound
+local Docker setup, not a tuned benchmark). PostgreSQL restore drill: counts match, chains
+valid. TypeScript SDK: 20/20 Node tests. Full v0.8 specifics:
+`docs/reports/V0.8-REPORT.md`; v0.7: `docs/reports/V0.7-REPORT.md`; v0.6:
 `docs/reports/V0.6-REPORT.md`; v0.5:
 `docs/reports/V0.5-REPORT.md`; v0.4: `docs/reports/V0.4-REPORT.md`; v0.3:
 `docs/reports/V0.3-REPORT.md`.

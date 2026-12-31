@@ -1,0 +1,50 @@
+{
+  "format": "aegistrace-pg-restore-drill-v1",
+  "created_at": "2026-12-31T16:14:13.915963+00:00",
+  "source_database": "aegistrace_drill",
+  "restore_database": "aegistrace_drill_restore_drill",
+  "dump": {
+    "file": "aegistrace-pg-20261231T161410Z.pgdump",
+    "sha256": "2e2e66221d5c0943228ee08de68c28392725a705b9f75ab2f064ea0222a4b16f",
+    "bytes": 79685
+  },
+  "row_counts_source": {
+    "tenants": 1,
+    "api_keys": 2,
+    "raw_events": 12,
+    "audit_log": 4,
+    "executions": 3,
+    "certificates": 0,
+    "trust_decisions": 3,
+    "detections": 1
+  },
+  "row_counts_restored": {
+    "tenants": 1,
+    "api_keys": 2,
+    "raw_events": 12,
+    "audit_log": 4,
+    "executions": 3,
+    "certificates": 0,
+    "trust_decisions": 3,
+    "detections": 1
+  },
+  "row_counts_match": true,
+  "chains_source": {
+    "local": {
+      "valid": true,
+      "raw_events_checked": 12,
+      "raw_head_seq": 12
+    }
+  },
+  "chains_restored": {
+    "local": {
+      "valid": true,
+      "raw_events_checked": 12,
+      "raw_head_seq": 12
+    }
+  },
+  "chains_valid": true,
+  "restore_db_reachable": true,
+  "ok": true,
+  "note": "restored into a sibling database in the same PostgreSQL instance; drop it after inspection (DROP DATABASE ... WITH (FORCE))"
+}

@@ -311,3 +311,34 @@ Sigstore keyless, TEE, independent audit, customer validation).
 
 **Counts after session:** 151 backend tests; 20 TS SDK tests; E2E 34/34; migration
 `854c7eeb501f` zero drift; SBOM 0.7.0; release manifest regenerated (DSSE).
+
+
+### 2026-12-31 — v0.8 PostgreSQL 16 validation (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.8-REPORT.md`; self-review: `V0.8-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- PostgreSQL 16 (local Docker `postgres:16-alpine`): `alembic upgrade head` from base OK;
+  full backend suite via `AEGISTRACE_TEST_DATABASE_URL` (fresh schema per test):
+  **150 passed, 1 skipped** (SQLite-only backup drill test), including `test_concurrency.py`;
+  load probe 8 workers × 15 × 20 = 2,400 events, 0 errors, chains valid
+  (`docs/benchmarks/load-results-postgres.json`; 88 ev/s round-trip bound);
+  restore drill `scripts/pg_restore_drill.py` → `ok: true`, counts match
+  (3 executions, 12 raw events, 4 audit rows, 3 trust decisions, 1 detection), chains valid
+  (`docs/reports/pg-drill/`).
+- `backend/app/core/db.py`: `normalize_database_url` (postgres:// / postgresql:// →
+  postgresql+psycopg://), `pool_pre_ping` for PG.
+- `EventIn` rejects control characters in `execution_external_id`/`event_id` (422; NUL
+  bytes previously crashed on PostgreSQL with 500).
+- CI: `postgres` job (service postgres:16-alpine; alembic upgrade head; full suite).
+- docs: DEPLOYMENT, DISASTER_RECOVERY (drill documented, PITR still operator-owned),
+  OPERATIONS, `.env.example`, BENCHMARK_METHODOLOGY §5b.
+
+Still **E/F (roadmap)**: PostgreSQL perf tuning + co-located benchmark, PITR/WAL drill,
+Docker Compose full-stack CI; plus prior roadmap (WebAuthn, TOTP secret encryption, OTel
+export, SAML/SCIM, KMS/HSM, Sigstore keyless, TEE, TS SDK polish, independent audit,
+customer validation).
+
+**Counts after session:** SQLite 151 tests; PostgreSQL 150 passed + 1 skipped; TS SDK
+20/20; E2E 34/34; migration `854c7eeb501f` zero drift; SBOM 0.8.0; PG load + drill
+artefacts recorded; release manifest regenerated (DSSE).

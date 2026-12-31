@@ -135,7 +135,8 @@ def test_compliance_report_cli_offline(client, provisioned, tmp_path):
         tenant = db.get(models.Tenant, __import__("uuid").UUID(provisioned["tenant_id"]))
         tenant_name = tenant.name
 
-    db_url = "sqlite:///" + (tmp_path / "test.db").as_posix()
+    import os
+    db_url = os.environ["AEGISTRACE_DATABASE_URL"]  # SQLite file in the default run, PG when overridden
     out_md = tmp_path / "reports" / "compliance.md"
     rc = compliance_report.main(["--tenant", tenant_name, "--days", "7", "--format", "markdown",
                                  "--database-url", db_url, "--out", str(out_md)])

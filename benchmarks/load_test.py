@@ -105,8 +105,8 @@ async def run(args) -> dict:
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "target": url,
-        "database_note": "default local SQLite configuration (WAL + 30s busy timeout); "
-                         "not a PostgreSQL benchmark",
+        "database_note": "server's configured database (SQLite local default or PostgreSQL); "
+                         "see docs/BENCHMARK_METHODOLOGY.md §5 for interpretation",
         "config": {"workers": args.workers, "batches_per_worker": args.batches_per_worker,
                    "batch_size": args.batch_size},
         "requests": out["requests"],

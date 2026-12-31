@@ -1,7 +1,12 @@
-"""Pytest configuration: isolated app instance per test (own SQLite DB + signing key)."""
+"""Pytest configuration: isolated app instance per test (own SQLite DB + signing key).
+
+Set `AEGISTRACE_TEST_DATABASE_URL` (e.g. `postgresql+psycopg://…/aegistrace_test`) to run
+the same suite against PostgreSQL: each test gets a freshly dropped/recreated schema.
+"""
 
 from __future__ import annotations
 
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -15,11 +20,24 @@ if str(REPO_ROOT) not in sys.path:
 
 @pytest.fixture()
 def test_env(tmp_path, monkeypatch):
-    db = tmp_path / "test.db"
-    monkeypatch.setenv("AEGISTRACE_DATABASE_URL", f"sqlite:///{db.as_posix()}")
+    pg_url = os.environ.get("AEGISTRACE_TEST_DATABASE_URL")
+    if pg_url:
+        monkeypatch.setenv("AEGISTRACE_DATABASE_URL", pg_url)
+    else:
+        db = tmp_path / "test.db"
+        monkeypatch.setenv("AEGISTRACE_DATABASE_URL", f"sqlite:///{db.as_posix()}")
     monkeypatch.setenv("AEGISTRACE_SIGNING_KEY_PATH", str(tmp_path / "signing.pem"))
     from backend.app.core.config import get_settings
     get_settings.cache_clear()
+    if pg_url:
+        # no fresh file per test on PostgreSQL: drop and recreate the schema instead
+        from backend.app.core.db import make_engine
+        from backend.app.domain.models import Base
+
+        engine = make_engine(pg_url)
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
+        engine.dispose()
     yield tmp_path
     get_settings.cache_clear()
 

@@ -7,7 +7,7 @@ Raw content is hashed by the SDK; the backend re-sanitizes as defense in depth.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class EventIn(BaseModel):
@@ -17,6 +17,16 @@ class EventIn(BaseModel):
     schema_version: str = Field(default="1", max_length=16)
     ts: str | None = None  # ISO-8601; server time used if absent
     payload: dict = Field(default_factory=dict)
+
+    @field_validator("execution_external_id", "event_id")
+    @classmethod
+    def _no_control_characters(cls, value: str | None) -> str | None:
+        # NUL and other control characters are rejected at the boundary: PostgreSQL text
+        # columns cannot store NUL (psycopg raises -> 500), and ids have no legitimate
+        # need for control characters.
+        if value is not None and any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise ValueError("must not contain control characters")
+        return value
 
 
 class EventBatchIn(BaseModel):

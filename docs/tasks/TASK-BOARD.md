@@ -96,6 +96,15 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-162 | Examples (quickstart runnable; OpenAI Node/LangChain.js/Vercel AI patterns) + docs | Docs | AT-160 | done | sdk-ts/examples/*, sdk-ts/README.md, SDK_GUIDE §9, INTEGRATIONS.md |
 | AT-163 | Console Integrations catalogue + version 0.7.0 bump | Frontend | AT-160 | done | frontend/lib/integrations.ts, versions |
 
+## v0.8.0 — PostgreSQL 16 validation (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-170 | PG test mode (`AEGISTRACE_TEST_DATABASE_URL`, fresh schema per test) + fix PG failures (control chars, backup skip, CLI test URL) | Platform | — | done | conftest.py, collect/schemas.py, docs/reports/V0.8-REPORT.md |
+| AT-171 | PG migrations + concurrent load probe | Platform | AT-170 | done | alembic on PG 16, docs/benchmarks/load-results-postgres.json (2,400 events, chains valid) |
+| AT-172 | PG restore drill script + local drill | Platform | AT-170 | done | scripts/pg_restore_drill.py, docs/reports/pg-drill/ manifest (ok: true) |
+| AT-173 | Engine PG config (URL normalisation, pool_pre_ping) + CI postgres job + docs | Platform/CI | AT-170 | done | core/db.py, .github/workflows/ci.yml, DEPLOYMENT/DISASTER_RECOVERY/OPERATIONS |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -112,3 +121,4 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-14 (v0.5) TOTP secret plaintext in DB; no replay cache in ±30s window; no admin reset-MFA endpoint; OIDC logins skip local TOTP.
 - Q-15 (v0.6) PostgreSQL concurrency not load-tested; checkpoint storage/scheduling operator-owned; reset-MFA button not browser-E2E'd.
 - Q-16 (v0.7) TS provider examples are patterns only; no npm publish; index.d.ts not tsc-checked in CI; no TS auto-flush timer; Python SDK spool+requeue duplicate quirk remains.
+- Q-17 (v0.8) PG load is round-trip bound and untuned; PITR not drilled; Docker Compose full-stack and remote postgres CI job not executed.

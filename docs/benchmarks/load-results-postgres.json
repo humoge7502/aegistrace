@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-31T16:04:53.498841+00:00",
+  "target": "http://127.0.0.1:8423",
+  "database_note": "server's configured database (SQLite local default or PostgreSQL); see docs/BENCHMARK_METHODOLOGY.md \u00a75 for interpretation",
+  "config": {
+    "workers": 8,
+    "batches_per_worker": 15,
+    "batch_size": 20
+  },
+  "requests": 120,
+  "events_accepted": 2400,
+  "errors": 0,
+  "error_samples": [],
+  "duration_seconds": 27.16,
+  "events_per_second": 88.4,
+  "requests_per_second": 4.4,
+  "latency_ms": {
+    "avg": 1575.4,
+    "p50": 1022.8,
+    "p95": 4502.3,
+    "p99": 7116.2,
+    "max": 9499.0
+  },
+  "chain_valid_after": true,
+  "raw_events_checked": 2400,
+  "audit_valid_after": true
+}

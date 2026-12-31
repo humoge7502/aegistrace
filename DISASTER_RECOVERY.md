@@ -30,7 +30,12 @@ python scripts/backup_restore.py restore --manifest backups/aegistrace-<ts>.mani
 ```
 The automated drill (`backend/tests/test_backup_restore.py`) covers: backup → erase execution
 → verify chains from the backup → restore → erased row present → tamper detection → CLI.
-PostgreSQL still uses `pg_dump`/PITR; the drill there is PENDING.
+PostgreSQL: `scripts/pg_restore_drill.py` drills `pg_dump --format=custom` → restore into a
+sibling database → row-count comparison + hash-chain verification, writing an
+`aegistrace-pg-restore-drill-v1` manifest. Verified locally against PostgreSQL 16 (3
+executions, 12 raw events, 4 audit rows restored; counts match, chains valid — see
+`docs/reports/pg-drill/` and `docs/reports/V0.8-REPORT.md`). PITR/WAL archiving is still
+the operator's responsibility; the drill covers logical dump/restore, not PITR.
 
 ## Restore procedure
 

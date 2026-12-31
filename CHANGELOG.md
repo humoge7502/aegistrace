@@ -2,6 +2,43 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.8.0] — 2026-12-31
+
+### Verified — PostgreSQL 16 (closes the biggest untested claim from v0.6)
+- **Full backend suite runs on PostgreSQL**: set `AEGISTRACE_TEST_DATABASE_URL` and each
+  test gets a freshly dropped/recreated schema. Result on PG 16: **150 passed, 1 skipped**
+  (the SQLite-only backup drill test skips on PG), 0 failed — including the concurrent
+  ingest regression test (tenant row-lock serialisation works on PG).
+- **Migrations on PostgreSQL**: `alembic upgrade head` runs cleanly from base to head
+  (`854c7eeb501f`) against PG 16.
+- **Concurrent load probe on PostgreSQL**: 8 workers × 15 batches × 20 events =
+  2,400 events, **0 errors, raw + audit chains valid** (`docs/benchmarks/load-results-postgres.json`).
+  88 ev/s aggregate, p50 ~1.0 s, p95 ~4.5 s — round-trip bound: statements go through
+  Docker Desktop port-forwarding from a Windows host and chain appends serialise on the
+  tenant row. Correctness verified; not a tuned PG benchmark.
+- **PostgreSQL restore drill** (`scripts/pg_restore_drill.py`): `pg_dump --format=custom`
+  → restore into a sibling database → row-count comparison across core tables + hash-chain
+  verification → manifest (`aegistrace-pg-restore-drill-v1`). Local drill on PG 16:
+  3 executions / 12 raw events / 4 audit rows restored, counts match, chains valid
+  (`docs/reports/pg-drill/`).
+- **CI**: new `postgres` job with a `postgres:16-alpine` service — migrations + full test
+  suite on PostgreSQL on every push/PR.
+
+### Fixed
+- **NUL/control characters in event ids now return 422** instead of crashing on
+  PostgreSQL (psycopg rejects NUL in text columns → 500; SQLite silently stored it).
+  `EventIn` validates `execution_external_id` and `event_id` for control characters.
+- **Database URL handling**: `postgres://` and `postgresql://` URLs are routed through
+  psycopg v3 automatically (`normalize_database_url`); PostgreSQL engines enable
+  `pool_pre_ping`.
+- Tests/docs: compliance CLI test uses the active database URL (works on both backends);
+  `benchmarks/load_test.py` note no longer claims SQLite when run against PostgreSQL.
+
+### Test results at 0.8.0
+- SQLite: 151 backend tests pass (unchanged) + 20 TS SDK tests (19 unit + live skipped).
+- PostgreSQL 16: 150 passed, 1 skipped (SQLite-only backup test), including the concurrency
+  regression test; PG load probe chains valid; PG restore drill ok.
+
 ## [0.7.0] — 2026-12-31
 
 ### Added — TypeScript / Node SDK (`sdk-ts/`, `@aegistrace/sdk`)

@@ -2,23 +2,23 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
   "version": 1,
-  "serialNumber": "urn:uuid:1102917d-6df8-4dd0-840f-e463ca9909f8",
+  "serialNumber": "urn:uuid:dc25a303-5474-4446-a54f-753860a8734a",
   "metadata": {
-    "timestamp": "2026-12-31T15:40:58Z",
+    "timestamp": "2026-12-31T16:43:00Z",
     "tools": {
       "components": [
         {
           "type": "application",
           "name": "aegistrace-sbom-generator",
-          "version": "0.7.0"
+          "version": "0.8.0"
         }
       ]
     },
     "component": {
       "type": "application",
       "name": "aegistrace",
-      "version": "0.7.0",
-      "bom-ref": "aegistrace@0.7.0"
+      "version": "0.8.0",
+      "bom-ref": "aegistrace@0.8.0"
     },
     "properties": [
       {
@@ -384,6 +384,34 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:pypi/psycopg@3.3.11",
+      "name": "psycopg",
+      "version": "3.3.11",
+      "purl": "pkg:pypi/psycopg@3.3.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-3.0-only"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/psycopg-binary@3.3.11",
+      "name": "psycopg-binary",
+      "version": "3.3.11",
+      "purl": "pkg:pypi/psycopg-binary@3.3.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-3.0-only"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:pypi/pycparser@3.12",
       "name": "pycparser",
       "version": "3.12",
@@ -602,6 +630,20 @@
         {
           "license": {
             "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tzdata@2026.6",
+      "name": "tzdata",
+      "version": "2026.6",
+      "purl": "pkg:pypi/tzdata@2026.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
           }
         }
       ]
