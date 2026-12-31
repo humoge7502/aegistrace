@@ -56,6 +56,14 @@ def component_inventory_cyclonedx(db: Session = Depends(get_db), auth: dict = De
     return report_service.inventory_cyclonedx(db, tenant)
 
 
+@router.get("/projects", tags=["reports"])
+def projects_overview(db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+    """Executions grouped by (project, environment) with trust breakdown and last activity."""
+    require_role(auth, allowed=READ_ROLES)
+    items = report_service.projects_overview(db, tenant_uuid(auth))
+    return {"count": len(items), "projects": items}
+
+
 @router.get("/usage/export", tags=["reports"])
 def usage_export(days: int = 30, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     """Daily usage counters as CSV (billing-ready export)."""

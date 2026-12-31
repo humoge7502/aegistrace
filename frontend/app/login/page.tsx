@@ -4,13 +4,28 @@ import type { Metadata } from "next";
 import { AegisMark } from "@/components/landing/SiteHeader";
 import { themeInitScript } from "@/components/theme";
 import LoginForm from "@/components/LoginForm";
+import { BACKEND_URL } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to the AegisTrace console with your API key.",
+  description: "Sign in to the AegisTrace console with an API key, a user account, or SSO.",
 };
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
+  let oidcEnabled = false;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/v1/auth/oidc/config`, { cache: "no-store" });
+    if (res.ok) {
+      oidcEnabled = Boolean((await res.json()).enabled);
+    }
+  } catch {
+    /* SSO unavailable — API key and password sign-in still work */
+  }
   return (
     <main id="main" className="grid min-h-screen lg:grid-cols-2">
       {/* editorial panel */}
@@ -51,11 +66,11 @@ export default function LoginPage() {
           </div>
           <h1 className="display-md">Sign in</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-dim">
-            Use a per-tenant API key. The bootstrap admin key is printed once
-            when the backend first starts; agent keys (ingest-only) cannot
-            read the console.
+            Sign in with a per-tenant API key, a user account (email + password), or
+            single sign-on when SSO is configured. The bootstrap admin key is printed once
+            when the backend first starts; agent keys (ingest-only) cannot read the console.
           </p>
-          <LoginForm />
+          <LoginForm oidcEnabled={oidcEnabled} initialError={params?.error ?? null} />
         </div>
       </div>
     </main>

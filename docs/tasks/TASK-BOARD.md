@@ -57,6 +57,17 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-127 | Hardening test batch (malformed / traversal / role matrix) | Security | AT-030 | done | test_hardening.py |
 | AT-128 | Console: Reports & inventory, Integrations, Admin approvals/plan, AI summary section; E2E 19/19 | Frontend | AT-120..124 | done | frontend/app/app/{reports,integrations}, admin/investigation components, e2e.mjs |
 
+## v0.4.0 — identity: users, sessions, OIDC SSO, explorer filters (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-130 | Console users + scrypt passwords + admin lifecycle + guards | Identity | AT-030 | done | identity/service.py, core/passwords.py, api/users.py, test_identity.py |
+| AT-131 | Server-side sessions (ats_ tokens, expiry, revoke, logout, password change) | Identity | AT-130 | done | api/users.py, deps.py, test_identity.py |
+| AT-132 | OIDC SSO (auth code + PKCE, RS256/ES256 verify, JIT, Enterprise gating) | Identity | AT-130, AT-121 | done | core/oidc.py, api/oidc.py, test_oidc.py |
+| AT-133 | Console login tabs + SSO button + OIDC callback routes + logout revocation | Frontend | AT-131, AT-132 | done | LoginForm.tsx, app/api/{session,logout,oidc}, e2e 26/26 |
+| AT-134 | Admin Team & Sessions UI | Frontend | AT-130 | done | AdminClient.tsx, admin/page.tsx |
+| AT-135 | Execution Explorer filters + `GET /api/v1/projects` + Reports card | Backend+Frontend | AT-103 | done | executions/page.tsx, reports/service.py, test_reports.py |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -68,3 +79,5 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-9 (v0.3) Postgres restore drill + load test pending (SQLite drill verified).
 - Q-10 (v0.3) AI summary verified against local stub; live provider evaluation pending.
 - Q-11 (v0.3) Pending approval requests never expire; approvals bind to API keys until SSO.
+- Q-12 (v0.4) OIDC real-IdP sandbox test pending (stub IdP covered).
+- Q-13 (v0.4) Global email namespace; JIT SSO into oldest tenant; login limiter per-instance; no SAML/SCIM/MFA.

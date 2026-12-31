@@ -5,16 +5,17 @@ it after completing a meaningful task._
 
 ## Current phase
 
-**v0.3.0 — governance, compliance reporting, DSSE, platform hardening — COMPLETE (verified locally).**
-Report: `docs/reports/V0.3-REPORT.md`. Previous: `docs/reports/V0.2-REPORT.md` (v0.2.0),
-`docs/FINAL-REPORT.md` (v0.1.0). Inventory: `IMPLEMENTATION-INVENTORY.md`. Self-review:
-`V0.3-REVIEW.md`. Release manifest (DSSE): `docs/releases/`.
+**v0.4.0 — human identity (users, sessions, OIDC SSO) + execution explorer filters — COMPLETE (verified locally).**
+Report: `docs/reports/V0.4-REPORT.md`. Previous: `docs/reports/V0.3-REPORT.md`,
+`docs/reports/V0.2-REPORT.md`, `docs/FINAL-REPORT.md` (v0.1.0). Inventory:
+`IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.4-REVIEW.md`. Release manifest (DSSE):
+`docs/releases/` (regenerated for 0.4.0).
 
-Gates green on the build machine (2026-12-31): see `docs/reports/V0.3-REPORT.md` §3 —
-128 backend tests, migration gate (legacy v0.1 upgrade + zero drift), ruff, bandit -ll,
-secret scan, SBOM, frontend lint 0 errors + build, Playwright E2E 19/19, live proxy smoke
-(plan switch → compliance markdown → CycloneDX → Reports page), restore drill test, DSSE
-offline verification.
+Gates green on the build machine (2026-12-31): see `docs/reports/V0.4-REPORT.md` §3 —
+140 backend tests, migration gate (legacy v0.1 upgrade + zero drift, new revision
+`586c804679cd`), ruff, bandit -ll, secret scan, SBOM 0.4.0, frontend lint 0 errors + build,
+Playwright E2E 26/26 (API-key + password login/logout), live proxy smoke (password login →
+projects via proxy → filtered executions), restore drill, DSSE offline verification.
 
 ## Architecture snapshot (v0.3)
 
@@ -42,6 +43,11 @@ offline verification.
 - AI summary: `investigations/ai.py` + `POST /investigations/{id}/ai-summary` — opt-in
   OpenAI-compatible provider; ground-only prompt; stored `investigation.ai_summary` with
   `ai_generated: true`, evidence refs, disclaimer; audited; operator/admin role.
+- Identity: `identity/service.py` + `core/passwords.py` (scrypt) + `core/oidc.py` (discovery,
+  JWKS, PKCE, RS256/ES256 id-token verification) + `api/users.py`/`api/oidc.py`. Console users
+  (`users`) and server-side sessions (`user_sessions`, `ats_…` tokens), OIDC SSO gated by the
+  Enterprise `sso` feature, single-use `oidc_states`. Sessions and API keys share the
+  X-API-Key/Bearer channel; role resolved per request. Approvals bind to API-key id or user id.
 - Platform: `core/ratelimit.py` (`RATE_LIMIT_BACKEND=db` fixed-window counters) +
   `core/logging.py` (traceparent/request-id contextvars, JSON formatter); access log line
   per request.
@@ -70,11 +76,14 @@ approval payload-hash binding, tenant plan semantics.
 - OPEN Q-5: Patent counsel review required before any IP filing (unchanged).
 - OPEN Q-6: External adversarial review of benchmarks required before external claims.
 - OPEN Q-7: Pending approval requests never expire automatically.
-- OPEN Q-8: Approvals bind to admin API keys, not human identities (needs SSO/users).
+- OPEN Q-8: RESOLVED in v0.4 — console users + sessions exist; approvals from session users bind to the user id.
+- OPEN Q-12 (v0.4): OIDC verified against a local stub IdP only; live IdP sandbox test pending.
+- OPEN Q-13 (v0.4): email namespace is global; JIT SSO users join the oldest tenant; no SAML/SCIM/MFA; login limiter per-instance.
 
 ## Deferred work
 
-- SSO/OIDC + per-user accounts; KMS/HSM signer; Sigstore keyless; WORM external anchoring.
+- SAML/SCIM/MFA/refresh-token rotation; per-project RBAC; shared login limiter; live IdP test.
+- KMS/HSM signer; Sigstore keyless; WORM external anchoring.
 - Host-level runtime agent (eBPF / TEE measured boot); per-event replay nonces.
 - OTel export; TypeScript SDK; scheduled compliance report delivery; container image
   digests in the release manifest; richer CycloneDX BOM relations/import.

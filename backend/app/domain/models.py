@@ -33,6 +33,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from backend.app.domain.enums import (
     ApprovalStatus,
+    AuthProvider,
     CertStatus,
     ComponentKind,
     DetectionBasis,
@@ -51,6 +52,7 @@ from backend.app.domain.enums import (
     Role,
     Severity,
     TrustState,
+    UserStatus,
 )
 
 GENESIS_HASH = "genesis"
@@ -508,6 +510,62 @@ class ErasureLog(Base):
     actor: Mapped[str] = mapped_column(String(120), default="admin")
     reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class User(Base):
+    """A human console user (distinct from machine API keys).
+
+    Email is globally unique to make password login unambiguous without a tenant
+    selector (multi-tenant deployments share one login namespace; documented).
+    Password hashes use scrypt with a per-user salt (`core/passwords.py`).
+    OIDC users may have no local password.
+    """
+
+    __tablename__ = "users"
+    __table_args__ = (Index("uq_users_tenant_email", "tenant_id", "email", unique=True),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    email: Mapped[str] = mapped_column(String(240), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False), default=Role.VIEWER)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    auth_provider: Mapped[AuthProvider] = mapped_column(
+        Enum(AuthProvider, native_enum=False), default=AuthProvider.LOCAL)
+    subject: Mapped[str | None] = mapped_column(String(240), nullable=True)  # OIDC sub
+    status: Mapped[UserStatus] = mapped_column(
+        Enum(UserStatus, native_enum=False), default=UserStatus.ACTIVE)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UserSession(Base):
+    """Server-side console session (token is shown once, stored as sha256)."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_agent: Mapped[str] = mapped_column(String(240), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OidcState(Base):
+    """Short-lived OIDC authorization-request state (CSRF state + nonce + PKCE)."""
+
+    __tablename__ = "oidc_states"
+
+    state: Mapped[str] = mapped_column(String(120), primary_key=True)
+    nonce: Mapped[str] = mapped_column(String(120))
+    code_verifier: Mapped[str] = mapped_column(String(120))
+    redirect_uri: Mapped[str] = mapped_column(String(400))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PendingAction(Base):

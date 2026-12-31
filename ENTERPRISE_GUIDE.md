@@ -25,7 +25,10 @@ key rotation) — no feature is artificially removed.
 - API keys per tenant (SHA-256 hashed, prefix shown). Roles: admin, operator, agent
   (ingest-only), viewer. Keys support expiry, rotation (old revoked, link recorded) and
   revocation; the last active admin key cannot be revoked.
-- **SSO/OIDC is not implemented** (Enterprise feature flag placeholder). Human access today
+- **SSO/OIDC is implemented in v0.4 (Enterprise plan)** — authorization-code + PKCE against
+  your OIDC IdP, JIT provisioning, optional email-domain allow-list. It has been tested
+  against a local stub IdP only, not a live provider; SAML/SCIM/MFA are not implemented.
+  Console users (email + password) are available on all plans. Human access today
   is via API-key login in the console. If SSO is a hard requirement for your pilot, plan
   for a reverse-proxy auth gateway or wait for the roadmap item (`SECURITY_ROADMAP.md`).
 
@@ -53,6 +56,8 @@ key rotation) — no feature is artificially removed.
 | Compliance report (self-attested) | `GET /api/v1/reports/compliance` (JSON/markdown; Professional/Enterprise plan) |
 | AI component inventory / ML-BOM | `GET /api/v1/inventory`, `/api/v1/inventory/cyclonedx` (CycloneDX 1.5) |
 | Two-person approvals for high-risk actions | `require_approvals` setting + `/api/v1/approvals` (202 → second admin decides → single-use) |
+| Console users & sessions | `POST /api/v1/users`, email+password login, revocable expiring sessions, admin password reset |
+| OIDC SSO (Enterprise) | `AEGISTRACE_OIDC_*` config; authorization-code + PKCE; JIT provisioning, domain allow-list; `sso` entitlement enforced |
 
 ## 6. Pilot deployment checklist
 
@@ -82,7 +87,9 @@ key rotation) — no feature is artificially removed.
 
 ## 8. Known enterprise gaps (plan around them)
 
-- No SSO/OIDC, no per-user accounts (API keys only). Approvals therefore bind to admin API keys, not named humans.
+- SSO is OIDC only (no SAML/SCIM/MFA yet) and has been tested against a stub IdP, not a live
+  provider. Console users exist, so approvals from session users bind to the user id; API-key
+  admins still exist as a break-glass path. Roles are tenant-wide (no project-level scopes).
 - No HA topology or load-tested PostgreSQL numbers in this repo.
 - No independent audit/pen-test/SOC 2.
 - Host-level attestation (TEE) and Sigstore keyless signing are roadmap items.

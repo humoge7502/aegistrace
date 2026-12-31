@@ -36,6 +36,14 @@ type Inventory = {
   }[];
 };
 
+type Projects = {
+  count: number;
+  projects: {
+    project: string | null; environment: string | null; executions: number;
+    by_trust_state: Record<string, number>; last_seen: string | null;
+  }[];
+};
+
 export default async function ReportsPage() {
   let report: ComplianceReport | null = null;
   let reportError: ApiError | null = null;
@@ -58,6 +66,12 @@ export default async function ReportsPage() {
     inventory = await apiFetch<Inventory>("/api/v1/inventory");
   } catch {
     inventory = null;
+  }
+  let projects: Projects | null = null;
+  try {
+    projects = await apiFetch<Projects>("/api/v1/projects");
+  } catch {
+    projects = null;
   }
 
   return (
@@ -169,6 +183,46 @@ export default async function ReportsPage() {
           )}
         </Card>
       )}
+
+      {projects && projects.projects.length > 0 ? (
+        <Card title={`Projects &amp; environments · ${projects.count}`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-hairline text-left text-ink-faint">
+                  <th className="py-1.5 pr-3 font-medium">Project</th>
+                  <th className="py-1.5 pr-3 font-medium">Environment</th>
+                  <th className="py-1.5 pr-3 font-medium">Executions</th>
+                  <th className="py-1.5 pr-3 font-medium">Trusted</th>
+                  <th className="py-1.5 pr-3 font-medium">Not trusted</th>
+                  <th className="py-1.5 font-medium">Last seen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projects.projects.map((p, idx) => {
+                  const trusted = (p.by_trust_state["TRUSTED"] ?? 0) + (p.by_trust_state["RE-CERTIFIED"] ?? 0);
+                  return (
+                    <tr key={idx} className="border-b border-hairline/50 last:border-0">
+                      <td className="mono py-2 pr-3">{p.project ?? "(unassigned)"}</td>
+                      <td className="mono py-2 pr-3 text-ink-dim">{p.environment ?? "(default)"}</td>
+                      <td className="py-2 pr-3 tnum">{p.executions}</td>
+                      <td className="py-2 pr-3 tnum text-trust">{trusted}</td>
+                      <td className="py-2 pr-3 tnum text-degraded">{p.executions - trusted}</td>
+                      <td className="py-2 text-ink-faint">{p.last_seen ? p.last_seen.slice(0, 19).replace("T", " ") : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[11px] text-ink-faint">
+            Derived from execution metadata (<span className="mono">project</span>,{" "}
+            <span className="mono">environment</span> set by the SDK at{" "}
+            <span className="mono">execution.started</span>). Baselines are selected per
+            agent + environment.
+          </p>
+        </Card>
+      ) : null}
 
       <Card
         title={`AI component inventory${inventory ? ` · ${inventory.count}` : ""}`}

@@ -24,6 +24,16 @@ export type ApprovalRow = {
   decision_note: string; created_at: string | null;
 };
 
+export type UserRow = {
+  id: string; email: string; name: string; role: string; auth_provider: string;
+  status: string; has_password: boolean; created_at: string | null; last_login_at: string | null;
+};
+
+export type SessionRow = {
+  id: string; user_id: string; email: string | null; created_at: string | null;
+  expires_at: string | null; last_seen_at: string | null; user_agent: string;
+};
+
 const PLANS: { value: string; label: string }[] = [
   { value: "community", label: "Community" },
   { value: "professional", label: "Professional" },
@@ -42,8 +52,9 @@ export type AuditRow = {
   created_at: string; chain_seq: number | null;
 };
 
-export default function AdminClient({ org: initialOrg, keys: initialKeys, usage, audit, approvals: initialApprovals }: {
+export default function AdminClient({ org: initialOrg, keys: initialKeys, usage, audit, approvals: initialApprovals, users: initialUsers, sessions: initialSessions }: {
   org: OrgInfo; keys: ApiKeyRow[]; usage: UsageInfo; audit: AuditRow[]; approvals: ApprovalRow[];
+  users: UserRow[]; sessions: SessionRow[];
 }) {
   const [org, setOrg] = useState(initialOrg);
   const [orgName, setOrgName] = useState(initialOrg.name);
@@ -52,6 +63,13 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
   const [requireApprovals, setRequireApprovals] = useState(initialOrg.effective.require_approvals);
   const [plan, setPlan] = useState(initialOrg.plan);
   const [approvals, setApprovals] = useState(initialApprovals);
+  const [users, setUsers] = useState<UserRow[]>(initialUsers);
+  const [sessions, setSessions] = useState<SessionRow[]>(initialSessions);
+  const [newEmail, setNewEmail] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newRole, setNewRole] = useState("viewer");
+  const [newPassword, setNewPassword] = useState("");
+  const [userNotice, setUserNotice] = useState<string | null>(null);
   const [keys, setKeys] = useState(initialKeys);
   const [keyName, setKeyName] = useState("");
   const [keyRole, setKeyRole] = useState("agent");
@@ -102,6 +120,66 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
       if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "decision failed"); return; }
       setApprovals((as) => as.filter((a) => a.id !== id));
       setMessage(`Approval ${approve ? "granted" : "rejected"}.`);
+    } finally { setBusy(false); }
+  }
+
+  async function createUser(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null); setUserNotice(null);
+    try {
+      const payload: Record<string, string> = { email: newEmail, name: newName, role: newRole };
+      if (newPassword) payload.password = newPassword;
+      const res = await fetch("/api/backend/users", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "user creation failed (admin role required)"); return; }
+      const { initial_password, ...user } = body;
+      setUsers((us) => [...us, user]);
+      setNewEmail(""); setNewName(""); setNewPassword("");
+      setUserNotice(initial_password
+        ? `User created. Temporary password (shown once): ${initial_password}`
+        : "User created.");
+    } finally { setBusy(false); }
+  }
+
+  async function updateUser(id: string, patch: Record<string, string>) {
+    setBusy(true); setError(null); setUserNotice(null);
+    try {
+      const res = await fetch(`/api/backend/users/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "user update failed"); return; }
+      setUsers((us) => us.map((u) => (u.id === id ? body : u)));
+      if (patch.status === "disabled") {
+        setSessions((ss) => ss.filter((s) => s.user_id !== id));
+      }
+    } finally { setBusy(false); }
+  }
+
+  async function resetUserPassword(id: string) {
+    setBusy(true); setError(null); setUserNotice(null);
+    try {
+      const res = await fetch(`/api/backend/users/${id}/password`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "password reset failed"); return; }
+      setSessions((ss) => ss.filter((s) => s.user_id !== id));
+      setUserNotice(`Password reset. Temporary password (shown once): ${body.initial_password} · sessions revoked: ${body.sessions_revoked}`);
+    } finally { setBusy(false); }
+  }
+
+  async function revokeSession(id: string) {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch(`/api/backend/auth/sessions/${id}`, { method: "DELETE" });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "session revoke failed"); return; }
+      setSessions((ss) => ss.filter((s) => s.id !== id));
     } finally { setBusy(false); }
   }
 
@@ -296,6 +374,117 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="border-b border-hairline px-4 py-2.5"><h2 className="microlabel">Team · console users ({users.length})</h2></header>
+        <div className="space-y-3 p-4">
+          <form onSubmit={createUser} className="flex flex-wrap gap-2">
+            <input required type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="email@company.com"
+              className="min-w-44 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm outline-none placeholder:text-ink-faint focus:border-accent/60" />
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="name (optional)"
+              className="w-36 rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm outline-none placeholder:text-ink-faint focus:border-accent/60" />
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label="Role for new user"
+              className="rounded-lg border border-hairline bg-canvas px-2.5 py-2 text-sm">
+              <option value="viewer">viewer</option>
+              <option value="operator">operator</option>
+              <option value="admin">admin</option>
+            </select>
+            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="password (optional, min 12)"
+              className="w-44 rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm outline-none placeholder:text-ink-faint focus:border-accent/60" />
+            <button disabled={busy} type="submit" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-canvas disabled:opacity-50">
+              Add user
+            </button>
+          </form>
+          {userNotice ? (
+            <div className="rounded-lg border border-accent/40 bg-accent/5 p-3">
+              <div className="microlabel text-accent">notice — copy now, shown once</div>
+              <code className="mono mt-1 block break-all text-xs text-ink">{userNotice}</code>
+            </div>
+          ) : null}
+          {users.length === 0 ? (
+            <p className="text-xs text-ink-faint">
+              No console users yet — access is via API keys only. Add users to give people individual
+              accounts with password login (or SSO) and revocable sessions.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-hairline text-left text-ink-faint">
+                    <th className="py-1.5 pr-3 font-medium">Email</th>
+                    <th className="py-1.5 pr-3 font-medium">Name</th>
+                    <th className="py-1.5 pr-3 font-medium">Role</th>
+                    <th className="py-1.5 pr-3 font-medium">Login</th>
+                    <th className="py-1.5 pr-3 font-medium">Status</th>
+                    <th className="py-1.5 font-medium" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.id} className="border-b border-hairline/50 last:border-0">
+                      <td className="mono py-2 pr-3">{u.email}</td>
+                      <td className="py-2 pr-3 text-ink-dim">{u.name || "—"}</td>
+                      <td className="py-2 pr-3">
+                        <select value={u.role} disabled={busy}
+                          onChange={(e) => updateUser(u.id, { role: e.target.value })}
+                          aria-label={`Role for ${u.email}`}
+                          className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px]">
+                          <option value="viewer">viewer</option>
+                          <option value="operator">operator</option>
+                          <option value="admin">admin</option>
+                        </select>
+                      </td>
+                      <td className="py-2 pr-3 text-ink-faint">{u.auth_provider} {u.has_password ? "· pw" : ""}</td>
+                      <td className="py-2 pr-3">
+                        <span className={u.status === "active" ? "text-trust" : "text-untrust"}>{u.status}</span>
+                      </td>
+                      <td className="py-2 text-right">
+                        <span className="flex justify-end gap-1.5">
+                          <button disabled={busy} onClick={() => resetUserPassword(u.id)}
+                            className="rounded border border-hairline px-2 py-0.5 text-[10px] text-ink-dim hover:text-ink disabled:opacity-40">reset password</button>
+                          <button disabled={busy}
+                            onClick={() => updateUser(u.id, { status: u.status === "active" ? "disabled" : "active" })}
+                            className="rounded border border-untrust/40 px-2 py-0.5 text-[10px] text-untrust disabled:opacity-40">
+                            {u.status === "active" ? "disable" : "enable"}
+                          </button>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-[10px] text-ink-faint">
+            Role changes apply immediately to existing sessions. Users sign in with email + password
+            (or OIDC SSO); disabling a user or resetting their password revokes their sessions.
+          </p>
+        </div>
+      </section>
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="border-b border-hairline px-4 py-2.5"><h2 className="microlabel">Active user sessions ({sessions.length})</h2></header>
+        <div className="space-y-2 p-4">
+          {sessions.length === 0 ? (
+            <p className="text-xs text-ink-faint">No active user sessions.</p>
+          ) : (
+            sessions.map((s) => (
+              <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-xs">
+                <span className="mono text-ink-dim">{s.email ?? s.user_id}</span>
+                <span className="text-ink-faint">created {fmtDate(s.created_at)}</span>
+                <span className="text-ink-faint">expires {fmtDate(s.expires_at)}</span>
+                {s.user_agent ? <span className="max-w-40 truncate text-[10px] text-ink-faint">{s.user_agent}</span> : null}
+                <button disabled={busy} onClick={() => revokeSession(s.id)}
+                  className="ml-auto rounded border border-untrust/40 px-2 py-0.5 text-[10px] text-untrust disabled:opacity-40">
+                  revoke
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </section>
 

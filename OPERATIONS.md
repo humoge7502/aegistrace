@@ -89,6 +89,20 @@ Back up the key directory separately from the database, restrict filesystem acce
   propagation ~200 ms; impact query ~75 ms. Re-run `benchmarks/perf_benchmark.py` on your
   hardware; treat as regression signal, not a capacity promise.
 
+## 6b. Console users, sessions and SSO
+
+- Create users in Administration → Team, or `POST /api/v1/users` (admin). Omit the
+  password to get a generated one shown once. Reset = new generated password + all the
+  user's sessions revoked.
+- Sessions (`ats_…`) live `AEGISTRACE_SESSION_TTL_HOURS` (default 12h). Logout revokes
+  the calling session; admins can list/revoke sessions. `AEGISTRACE_LOGIN_RATE_LIMIT_PER_MINUTE`
+  (default 20/min per client IP) covers password login and the OIDC callback.
+- OIDC: set `AEGISTRACE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT_URI`
+  (must match the console route `…/api/oidc/callback`), optionally `_ALLOWED_DOMAINS`,
+  `_AUTO_PROVISION`, `_DEFAULT_ROLE`. The tenant must be on the Enterprise plan (the
+  callback returns 402 otherwise). Discovery/JWKS are cached 5 minutes per instance.
+  Verify first against your real IdP — only a local stub is covered by tests.
+
 ## 7. Upgrading
 
 1. Back up DB + keys.

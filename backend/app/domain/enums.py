@@ -171,6 +171,16 @@ class ApprovalStatus(StrEnum):
     CONSUMED = "consumed"  # approved action was executed exactly once
 
 
+class UserStatus(StrEnum):
+    ACTIVE = "active"
+    DISABLED = "disabled"
+
+
+class AuthProvider(StrEnum):
+    LOCAL = "local"  # password managed in AegisTrace
+    OIDC = "oidc"  # federated identity provided by an OIDC IdP
+
+
 class IngestJobStatus(StrEnum):
     QUEUED = "queued"
     PROCESSING = "processing"

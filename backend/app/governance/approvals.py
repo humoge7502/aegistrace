@@ -89,10 +89,12 @@ def create_request(db: Session, auth: dict, kind: str, payload: dict,
     ).scalars().first()
     if existing is not None:
         return existing
+    requester_ref = auth.get("key_id") or auth.get("user_id")
     action = models.PendingAction(
         tenant_id=auth["tenant_id"], kind=kind, payload=payload or {},
         payload_hash=h, reason=reason or "",
-        requested_by=auth["key_name"], requested_by_key_id=auth.get("key_id"),
+        requested_by=auth["key_name"],
+        requested_by_key_id=uuid.UUID(str(requester_ref)) if requester_ref else None,
         status=ApprovalStatus.PENDING,
     )
     db.add(action)
@@ -112,7 +114,8 @@ def decide(db: Session, auth: dict, tenant_id: uuid.UUID, ident: str, approve: b
         raise HTTPException(status_code=404, detail="approval request not found")
     if action.status != ApprovalStatus.PENDING:
         raise HTTPException(status_code=422, detail=f"approval request is already {action.status.value}")
-    if action.requested_by_key_id is not None and action.requested_by_key_id == auth.get("key_id"):
+    decider_ref = str(auth.get("key_id") or auth.get("user_id") or "")
+    if action.requested_by_key_id is not None and str(action.requested_by_key_id) == decider_ref:
         raise HTTPException(status_code=422,
                             detail="requester cannot decide their own approval request")
     action.status = ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED

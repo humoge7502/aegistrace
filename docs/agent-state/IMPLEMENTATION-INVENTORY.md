@@ -202,3 +202,31 @@ scheduled report delivery, container digests in release manifest, independent au
 
 **Counts after session:** 128 backend tests; migration `48b4a4b4fc8f` (zero drift);
 E2E 19/19; SBOM regenerated at 0.3.0; release manifest signed (DSSE).
+
+
+### 2026-12-31 — v0.4 identity, SSO & explorer session (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.4-REPORT.md`; self-review: `V0.4-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- Console users (scrypt password hashes, admin create/list/update/reset, last-admin + self-
+  disable guards) and server-side sessions (`ats_…`: login/logout/me, list/revoke sessions,
+  self-service password change, expiry, role changes effective immediately).
+- OIDC SSO (authorization code + PKCE S256, single-use state/nonce, discovery/JWKS cache,
+  RS256/ES256 ID-token verification on cryptography, domain allow-list, email_verified,
+  JIT provisioning, Enterprise `sso` gating) — verified against a local stub IdP.
+- Console login tabs (API key | Email + password) + SSO button; team & sessions admin UI;
+  logout revokes server-side sessions.
+- Execution Explorer server-side filters (agent_ref, trust_state, status, environment,
+  project) and `GET /api/v1/projects` (project × environment aggregation) + Reports card.
+- Approvals requester binding extended to user identity.
+
+Moved to **B (implemented, verification partial)**: OIDC against real IdPs (stub-only so far).
+
+Still **E/F (roadmap)**: SAML/SCIM/MFA, refresh-token rotation, per-project RBAC, shared
+login limiter, per-account lockout; and all prior roadmap items (KMS/HSM, Sigstore keyless,
+WORM anchoring, TEE/host attestation, replay nonces, OTel, TS SDK, scheduled report delivery,
+container digests, independent audit, Postgres drill, live AI provider eval).
+
+**Counts after session:** 140 backend tests; migration `586c804679cd` (zero drift);
+E2E 26/26; SBOM 0.4.0; release manifest regenerated (DSSE).

@@ -112,6 +112,7 @@ Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.en
 | Method | Path | Roles | Description |
 |---|---|---|---|
 | GET | `/api/v1/reports/compliance?days=&format=json\|markdown` | read | Self-attested compliance report over stored telemetry. Requires `compliance_reports` entitlement (professional/enterprise; **402** on community). Includes usage totals, executions by trust state, detections, incidents, investigations, certificates, signing-key registry, chain verification, capabilities, limitations, disclaimer. |
+| GET | `/api/v1/projects` | read | Executions grouped by (project, environment): count, trust-state breakdown, last seen. |
 | GET | `/api/v1/inventory` | read | AI component inventory for the tenant (`kind`, `name`, `version`, digests, trust state). |
 | GET | `/api/v1/inventory/cyclonedx` | read | CycloneDX 1.5 export of the inventory (ML-BOM-style; typed components, SHA-256 hashes, `aegistrace:*` properties). |
 | GET | `/api/v1/usage/export?days=` | read | Daily usage counters as CSV attachment. |
@@ -130,6 +131,28 @@ Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.en
 the exact canonical payload hash; otherwise they return **202** with
 `detail: {approval_required: true, approval_id, kind, payload_hash}`. Approved ids are
 single-use (CONSUMED).
+
+## Identity: users, sessions, SSO (v0.4)
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| POST | `/api/v1/users` | admin | Create a console user `{email, name?, role: admin\|operator\|viewer, password?}`; omitted password → generated and returned once as `initial_password`. Duplicate email → 409. |
+| GET | `/api/v1/users` | admin | List tenant users (never password hashes). |
+| PATCH | `/api/v1/users/{id}` | admin | `{name?, role?, status?}`; cannot demote/disable the last active admin user (422); cannot disable your own account (422); disabling revokes sessions. |
+| POST | `/api/v1/users/{id}/password` | admin | `{password?}` reset; returns `initial_password` when generated; revokes the user's sessions. |
+| POST | `/api/v1/auth/login` | public | `{email, password}` → `{session_token: ats_…, expires_at, user, tenant_id}`. Generic 401 for unknown/wrong/disabled; 429 when the per-IP login limiter trips. |
+| POST | `/api/v1/auth/logout` | auth | Revokes the calling session (API-key callers: `revoked: false`). |
+| GET | `/api/v1/auth/me` | auth | Current auth type, role, user id / session id and session expiry. |
+| GET | `/api/v1/auth/sessions?user_id=` | admin | Active (unrevoked, unexpired) sessions for the tenant. |
+| DELETE | `/api/v1/auth/sessions/{id}` | admin | Revoke one session. |
+| POST | `/api/v1/auth/me/password` | session | `{current_password, new_password}` — self-service change; revokes other sessions. |
+| GET | `/api/v1/auth/oidc/config` | public | `{enabled, issuer, client_id, redirect_uri, scopes}` (no secret). |
+| GET | `/api/v1/auth/oidc/start` | public | Creates single-use state (10 min) + nonce + PKCE; returns `{authorization_url, state}`. 409 when OIDC is not configured. |
+| POST | `/api/v1/auth/oidc/callback` | public | `{code, state}` → same session payload as password login. 402 when the user's tenant lacks the Enterprise `sso` feature; 401/403 on verification, domain, verified-email or auto-provision failures. |
+
+**Credential channel:** session tokens (`ats_…`) and API keys (`at_…`) are both accepted via
+`X-API-Key` or `Authorization: Bearer`; `get_auth` resolves the user's current role per
+request, so role changes and disabling take effect immediately.
 
 ## Auth & administration
 

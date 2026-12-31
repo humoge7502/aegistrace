@@ -314,7 +314,7 @@ def inventory_cyclonedx(db: Session, tenant: models.Tenant) -> dict:
         "metadata": {
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "tools": {"components": [{"type": "application", "name": "aegistrace-inventory",
-                                      "version": "0.3.0"}]},
+                                      "version": "0.4.0"}]},
             "component": {"type": "application", "name": f"aegistrace-tenant:{tenant.name}",
                           "bom-ref": f"tenant:{tenant.id}"},
             "properties": [{"name": "aegistrace:tenant_id", "value": str(tenant.id)}],
@@ -332,3 +332,32 @@ def usage_csv(db: Session, tenant_id: uuid.UUID, days: int = 30) -> str:
     for row in summary.get("daily", []):
         writer.writerow([row.get("day"), *[row.get(c, 0) for c in counters]])
     return buf.getvalue()
+
+
+def _iso_safe(value) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def projects_overview(db: Session, tenant_id: uuid.UUID) -> list[dict]:
+    """Executions grouped by (project, environment): counts, trust breakdown, last seen."""
+    rows = db.execute(
+        select(models.Execution.project, models.Execution.environment,
+               models.Execution.trust_state, func.count(), func.max(models.Execution.started_at))
+        .where(models.Execution.tenant_id == tenant_id)
+        .group_by(models.Execution.project, models.Execution.environment, models.Execution.trust_state)
+    ).all()
+    agg: dict[tuple[str, str], dict] = {}
+    for project, environment, state, n, last in rows:
+        key = (project or "", environment or "")
+        cur = agg.setdefault(key, {
+            "project": project, "environment": environment, "executions": 0,
+            "by_trust_state": {}, "last_seen": None,
+        })
+        cur["executions"] += int(n)
+        cur["by_trust_state"][state.value] = int(n)
+        last_iso = _iso_safe(last)
+        if last_iso and (cur["last_seen"] is None or last_iso > cur["last_seen"]):
+            cur["last_seen"] = last_iso
+    return sorted(agg.values(), key=lambda x: (-x["executions"], str(x["project"]), str(x["environment"])))

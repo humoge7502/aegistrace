@@ -41,6 +41,18 @@ class Settings(BaseSettings):
     # --- governance ---
     require_approvals: bool = False  # two-person approval for high-risk admin actions (tenant setting overrides)
 
+    # --- human identity: users + sessions + optional OIDC SSO ---
+    session_ttl_hours: int = 12
+    login_rate_limit_per_minute: int = 20  # per client IP for password / OIDC callback attempts
+    oidc_issuer: str | None = None          # e.g. https://idp.example.com  (enables OIDC when set with client id)
+    oidc_client_id: str | None = None
+    oidc_client_secret: str | None = None
+    oidc_redirect_uri: str | None = None    # must match the IdP app config, e.g. http://localhost:3000/api/oidc/callback
+    oidc_scopes: str = "openid email profile"
+    oidc_allowed_domains: list[str] = []    # optional email-domain allow-list (empty = any verified email)
+    oidc_auto_provision: bool = True        # create a user on first SSO login
+    oidc_default_role: str = "viewer"       # role for auto-provisioned users (admin/operator/viewer)
+
     # --- AI-assisted investigation (optional; disabled unless endpoint + key are configured) ---
     ai_summary_endpoint: str | None = None  # OpenAI-compatible base URL, e.g. https://api.openai.com/v1
     ai_summary_api_key: str | None = None

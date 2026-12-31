@@ -110,3 +110,31 @@ def test_usage_export_csv_and_plan_audit(client, provisioned):
     audit = client.get("/api/v1/audit?limit=50", headers=admin).json()
     plans = [a for a in audit if a["action"] == "org.plan"]
     assert plans and plans[0]["detail"]["to"] == "enterprise"
+
+
+def test_projects_overview_groups_by_project_and_environment(client, provisioned):
+    admin = {"X-API-Key": provisioned["admin_key"]}
+    seed(client, provisioned)  # report-agent without project/environment
+    for ext, project, env, agent in (("p1", "checkout", "prod", "a1"), ("p2", "checkout", "prod", "a1"),
+                                     ("p3", "search", "staging", "a2")):
+        r = client.post("/api/v1/events/batch", headers={"X-API-Key": provisioned["agent_key"]}, json={"events": [
+            {"kind": "execution.started", "execution_external_id": ext,
+             "payload": {"agent_ref": agent, "project": project, "environment": env}},
+            {"kind": "execution.finished", "execution_external_id": ext, "payload": {"status": "completed"}},
+        ]})
+        assert r.status_code == 200, r.text
+
+    r = client.get("/api/v1/projects", headers=admin)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 3
+    by_key = {(p["project"], p["environment"]): p for p in body["projects"]}
+    checkout = by_key[("checkout", "prod")]
+    assert checkout["executions"] == 2
+    assert sum(checkout["by_trust_state"].values()) == 2
+    assert checkout["last_seen"]
+    assert by_key[("search", "staging")]["executions"] == 1
+    assert by_key[(None, "prod")]["executions"] == 1
+    # oldest/most-used first, read role required
+    assert client.get("/api/v1/projects", headers={"X-API-Key": provisioned["viewer_key"]}).status_code == 200
+    assert client.get("/api/v1/projects", headers={"X-API-Key": provisioned["agent_key"]}).status_code == 403

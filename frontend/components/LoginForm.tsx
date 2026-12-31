@@ -3,10 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export default function LoginForm() {
+export default function LoginForm({
+  oidcEnabled = false,
+  initialError = null,
+}: {
+  oidcEnabled?: boolean;
+  initialError?: string | null;
+}) {
   const router = useRouter();
+  const [mode, setMode] = useState<"key" | "password">("key");
   const [apiKey, setApiKey] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -14,10 +23,11 @@ export default function LoginForm() {
     setBusy(true);
     setError(null);
     try {
+      const payload = mode === "key" ? { apiKey } : { email, password };
       const res = await fetch("/api/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey }),
+        body: JSON.stringify(payload),
       });
       const body = await res.json();
       if (!res.ok || !body.ok) {
@@ -33,34 +43,111 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mt-7 rounded-[10px] border border-hairline bg-surface p-5">
-      <label htmlFor="apiKey" className="microlabel">API key</label>
-      <input
-        id="apiKey"
-        type="password"
-        autoComplete="off"
-        required
-        value={apiKey}
-        onChange={(e) => setApiKey(e.target.value)}
-        placeholder="at_…"
-        aria-describedby={error ? "login-error" : undefined}
-        className="mono mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
-      />
-      {error ? (
-        <p id="login-error" role="alert" className="mt-3 rounded-lg border border-untrust/40 bg-untrust/10 px-3 py-2 text-xs text-untrust">
-          {error}
+    <div className="mt-7">
+      <div className="flex rounded-lg border border-hairline bg-surface p-1 text-xs" role="tablist" aria-label="Sign-in method">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "key"}
+          onClick={() => { setMode("key"); setError(null); }}
+          className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
+            mode === "key" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
+          }`}
+        >
+          API key
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "password"}
+          onClick={() => { setMode("password"); setError(null); }}
+          className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
+            mode === "password" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
+          }`}
+        >
+          Email &amp; password
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="mt-3 rounded-[10px] border border-hairline bg-surface p-5">
+        {mode === "key" ? (
+          <>
+            <label htmlFor="apiKey" className="microlabel">API key</label>
+            <input
+              id="apiKey"
+              type="password"
+              autoComplete="off"
+              required
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="at_…"
+              aria-describedby={error ? "login-error" : undefined}
+              className="mono mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
+            />
+          </>
+        ) : (
+          <>
+            <label htmlFor="email" className="microlabel">Email</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+              aria-describedby={error ? "login-error" : undefined}
+              className="mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
+            />
+            <label htmlFor="password" className="microlabel mt-3 block">Password</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              aria-describedby={error ? "login-error" : undefined}
+              className="mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
+            />
+          </>
+        )}
+        {error ? (
+          <p id="login-error" role="alert" className="mt-3 rounded-lg border border-untrust/40 bg-untrust/10 px-3 py-2 text-xs text-untrust">
+            {error}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-4 w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Verifying…" : "Sign in"}
+        </button>
+        <p className="mono mt-4 text-center text-[10px] text-ink-faint">
+          credentials validated server-side · httpOnly cookie · no client-side secrets
         </p>
+      </form>
+
+      {oidcEnabled ? (
+        <>
+          <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-ink-faint">
+            <span className="h-px flex-1 bg-hairline" />
+            or
+            <span className="h-px flex-1 bg-hairline" />
+          </div>
+          <a
+            href="/api/oidc/start"
+            className="block w-full rounded-lg border border-hairline bg-surface px-4 py-2.5 text-center text-sm font-medium text-ink transition-colors hover:border-accent/50"
+          >
+            Sign in with SSO
+          </a>
+          <p className="mt-2 text-center text-[10px] text-ink-faint">
+            Single sign-on via your organisation&apos;s OIDC provider (Enterprise plan).
+          </p>
+        </>
       ) : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="mt-4 w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-50"
-      >
-        {busy ? "Verifying…" : "Sign in"}
-      </button>
-      <p className="mono mt-4 text-center text-[10px] text-ink-faint">
-        keys validated server-side · httpOnly cookie · no client-side secrets
-      </p>
-    </form>
+    </div>
   );
 }

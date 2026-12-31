@@ -103,10 +103,14 @@ out (ingestion queue, standalone workers) or extracted later.
 | `reports/service.py` | compliance report (JSON/markdown), AI-component inventory, CycloneDX 1.5 ML-BOM, usage CSV |
 | `core/ratelimit.py` | shared fixed-window rate-limit counters (`rate_limit_counters`) for multi-instance deployments |
 | `core/logging.py` | W3C trace-context parsing, request/trace contextvars, JSON log formatter |
+| `identity/service.py` | console users, scrypt password auth, server-side sessions (create/resolve/revoke) |
+| `core/passwords.py` | scrypt password hashing/verification (stdlib) |
+| `core/oidc.py` | OIDC discovery/JWKS, PKCE, RS256/ES256 ID-token verification, code exchange |
 | `maintenance/retention.py` | retention pruning + erasure workflows |
 | `api/v1.py` | core REST routes |
 | `api/security.py`, `evidence.py`, `investigations.py`, `admin.py` | domain routers |
 | `api/approvals.py`, `reports.py` | approvals + reporting/inventory routers |
+| `api/users.py`, `oidc.py` | identity: users, sessions, password login, OIDC SSO |
 | `api/common.py`, `deps.py` | serializers, tenant lookups, auth, RBAC |
 
 ## 4. Data model (tables)

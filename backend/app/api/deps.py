@@ -47,18 +47,36 @@ def get_db(request: Request):
         db.close()
 
 
+def _session_auth(request: Request, db: Session, token: str) -> dict[str, Any]:
+    """Authenticate a console session token (`ats_...`): server-side, expiring, revocable."""
+    if not _rate_limit_ok(request, hash_api_key(token)[:16]):
+        raise HTTPException(status_code=429, detail="rate limit exceeded")
+    from backend.app.identity import service as identity
+    resolved = identity.resolve_session(db, token)
+    if resolved is None:
+        raise HTTPException(status_code=401, detail="invalid or expired session")
+    user, session = resolved
+    return {"tenant_id": user.tenant_id, "role": Role(user.role),
+            "key_name": f"user:{user.email}", "key_id": None,
+            "user_id": str(user.id), "session_id": str(session.id),
+            "auth_type": "session"}
+
+
 def get_auth(
     request: Request,
     db: Session = Depends(get_db),
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Authenticate via X-API-Key (or Bearer). Enforces role + rate limits."""
+    """Authenticate via X-API-Key (or Bearer): machine API key or console session."""
     key_raw = x_api_key
     if key_raw is None and authorization and authorization.lower().startswith("bearer "):
         key_raw = authorization.split(" ", 1)[1]
     if not key_raw:
         raise HTTPException(status_code=401, detail="missing API key")
+
+    if key_raw.startswith("ats_"):
+        return _session_auth(request, db, key_raw)
 
     if not _rate_limit_ok(request, hash_api_key(key_raw)[:16]):
         raise HTTPException(status_code=429, detail="rate limit exceeded")
@@ -78,7 +96,7 @@ def get_auth(
         row.last_used_at = now
 
     return {"tenant_id": row.tenant_id, "role": Role(row.role), "key_name": row.name,
-            "key_id": row.id}
+            "key_id": row.id, "user_id": None, "session_id": None, "auth_type": "api_key"}
 
 
 def require_role(auth: dict, allowed: set[Role] | None = None, minimum: Role | None = None) -> None:

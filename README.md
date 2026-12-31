@@ -14,6 +14,16 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.4 (added on top of v0.3)
+
+| Area | Capability |
+|---|---|
+| **Human identity** | Console users with scrypt-hashed passwords, server-side sessions (`ats_…`, expiring, revocable), login/logout, admin reset, self-service password change |
+| **SSO** | OIDC authorization-code + PKCE (RS256/ES256 verification without a JWT dependency), state/nonce, domain allow-list, JIT provisioning; Enterprise `sso` entitlement enforced |
+| **Console** | Login tabs (API key / Email + password) + SSO button; Team & Sessions management in Administration |
+| **Execution Explorer** | Server-side filters: agent_ref, trust_state, status, environment, project |
+| **Projects & environments** | `GET /api/v1/projects` aggregation + Reports page card |
+
 ## What's in v0.3 (added on top of v0.2)
 
 | Area | Capability |
@@ -78,20 +88,22 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.3-REPORT.md` · `docs/reports/V0.2-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.4-REPORT.md` · `docs/reports/V0.3-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.3.0)
+## Honest status (v0.4.0)
 
-**Verified in this repository:** 128 tests passing, AttackBench 14/14 + DetectionBench 12/12
+**Verified in this repository:** 140 tests passing, AttackBench 14/14 + DetectionBench 12/12
 with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
 offline bundle/DSSE verification via CLI, SQLite backup/restore drill with chain
 verification, frontend build + live SSR smoke of all console pages, and a Playwright
-browser E2E (19 checks: login, 13 pages, detection triage, investigation + note creation
-through the UI). Full v0.3 specifics: `docs/reports/V0.3-REPORT.md`; v0.2 baseline:
-`docs/reports/V0.2-REPORT.md`.
+browser E2E (26 checks: API-key login, 13 pages, detection triage, investigation + note
+creation, console-user password login, session browsing, logout redirect, generic
+wrong-password error). Full v0.4 specifics: `docs/reports/V0.4-REPORT.md`; v0.3:
+`docs/reports/V0.3-REPORT.md`; v0.2: `docs/reports/V0.2-REPORT.md`.
 
-**Not verified / not present:** live provider API calls (stub-verified only), Docker compose
-run (no daemon in build env), PostgreSQL load tests, independent penetration test or
+**Not verified / not present:** OIDC against a real IdP (local stub only), live provider API
+calls (stub-verified only), Docker compose run (no daemon in build env), PostgreSQL load
+tests, independent penetration test or
 certification, SSO/OIDC, host-level (TEE) attestation, distributed rate limiting,
 production deployment. See `docs/reports/V0.2-REPORT.md` for the full claims matrix.
 

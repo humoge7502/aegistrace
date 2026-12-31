@@ -34,7 +34,13 @@ denial-of-service by sheer bandwidth.
 - **AuthN**: per-tenant API keys (`at_...`, SHA-256 hashed at rest, prefix stored for
   identification). Keys can have an expiry, be rotated (old revoked, link recorded) and be
   revoked. Last active admin key of a tenant cannot be revoked. The bootstrap key is printed
-  once on first startup unless `AEGISTRACE_BOOTSTRAP_KEY` is set.
+  once on first startup unless `AEGISTRACE_BOOTSTRAP_KEY` is set. Humans can instead use
+  console users: scrypt-hashed passwords (stdlib `hashlib.scrypt`, per-user salt, constant-
+  time compare, min 12 chars) and server-side session tokens (`ats_…`, SHA-256 at rest,
+  default 12h TTL, revoked on logout / password reset / disable, login rate-limited per
+  client IP). Optional OIDC SSO (Enterprise `sso` feature) uses authorization-code + PKCE,
+  single-use state/nonce and ID-token verification limited to RS256/ES256 with
+  iss/aud/exp/nbf/nonce checks; `/auth/oidc/config` exposes public metadata only.
 - **AuthZ**: role sets enforced server-side (`admin/operator/agent/viewer`) plus tenant
   scoping on every query. Cross-tenant identifiers return 404.
 - **Isolation**: tenant-scoped uniqueness for external ids; every table carries `tenant_id`;
@@ -91,6 +97,11 @@ denial-of-service by sheer bandwidth.
 8. The optional AI investigation summary calls an operator-configured model provider; its
    output is interpretation, can be wrong, and is never treated as evidence (stored beside
    the deterministic report with a disclaimer).
+9. OIDC SSO is verified against a local stub IdP only; run it against your real IdP before
+   relying on it. No SAML, SCIM or MFA/WebAuthn. The login rate limiter is in-process
+   (per instance) and there is no per-account lockout.
+10. Console users and roles are tenant-wide; there is no per-project/per-environment
+    authorization scope, and user emails are globally unique across tenants.
 
 ## Secrets handling
 

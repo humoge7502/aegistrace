@@ -2,6 +2,62 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.4.0] — 2026-12-31
+
+### Added — human identity: users, sessions, SSO
+- **Console users** (`users` table; scrypt password hashes with per-user salt via stdlib
+  `hashlib.scrypt`, never logged/returned). Admin endpoints: `POST/GET /api/v1/users`,
+  `PATCH /api/v1/users/{id}` (role/name/status; last-active-admin and self-disable guards),
+  `POST /api/v1/users/{id}/password` (admin reset; returns a one-time generated password and
+  revokes the user's sessions).
+- **Server-side sessions** (`user_sessions` table): `POST /api/v1/auth/login` (email +
+  password, generic 401 failures, login rate limit per client IP), `POST /api/v1/auth/logout`
+  (revokes the calling session), `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions` +
+  `DELETE /api/v1/auth/sessions/{id}` (admin), `POST /api/v1/auth/me/password` (self-service
+  change; revokes other sessions). Session tokens (`ats_…`) are stored as SHA-256, expire
+  after `AEGISTRACE_SESSION_TTL_HOURS` (default 12), and are accepted anywhere an API key is
+  accepted (`X-API-Key` or `Authorization: Bearer`); RBAC uses the user's current role, so
+  role changes and disabling take effect immediately. API keys remain for machines/agents.
+- **OIDC SSO** (Enterprise plan, `sso` entitlement now enforced): authorization-code flow
+  with PKCE (S256), single-use DB-backed state + nonce, discovery/JWKS caching, ID-token
+  verification (RS256/ES256 only; iss/aud/exp/nbf/nonce checks) without a third-party JWT
+  library. Endpoints: `GET /api/v1/auth/oidc/config`, `GET /api/v1/auth/oidc/start`,
+  `POST /api/v1/auth/oidc/callback`. Optional email-domain allow-list, email-verified
+  requirement, JIT provisioning into the deployment's oldest tenant with a configurable
+  default role. Existing users keep their local role; identity subject mismatch rejected.
+- Console: login page now has API key / Email+password tabs and an SSO button (shown only
+  when OIDC is configured); `POST /api/session` accepts `{email,password}`; logout revokes
+  the server-side session. Administration adds **Team · console users** (create, role change,
+  enable/disable, reset password) and **Active user sessions** (revoke).
+- Two-person approvals now bind to the requester's user id as well as API key id (session
+  users cannot self-approve their own requests).
+
+### Added — execution explorer & project/environment overview
+- **Execution Explorer filters**: `/app/executions` supports server-side filters for
+  `agent_ref`, `trust_state`, `status`, `environment`, `project` with a filter form, active
+  filter summary and clear link.
+- **`GET /api/v1/projects`** — executions grouped by (project, environment) with trust-state
+  breakdown and last activity; shown as a **Projects & environments** card on the Reports page
+  and the Environment column in the executions table. Added `projects` to the console proxy
+  allow-list.
+
+### Schema & docs
+- Alembic migration `586c804679cd` (users, user_sessions, oidc_states); migration gate stays
+  zero-drift from legacy v0.1 rows.
+- Version 0.4.0 (backend, SDK, console, SBOM generator); `.env.example` documents session,
+  login-limit and OIDC settings; `API_REFERENCE.md`, `ARCHITECTURE.md`, `SECURITY.md`,
+  `OPERATIONS.md`, `COMMERCIAL_EDITION.md`, `SECURITY_ROADMAP.md`, `PRIVACY.md`,
+  `ENTERPRISE_GUIDE.md` updated.
+
+### Test results at 0.4.0
+- **140 backend tests pass** (128 + 12 new: identity 5, OIDC 6, projects overview 1).
+  OIDC flow verified against a local stub IdP (RS256 and ES256 unit coverage, PKCE verifier
+  check, state replay rejection, nonce/audience/issuer/expiry rejections, entitlement and
+  domain gating).
+- Browser E2E: **26/26** checks (adds password login, console session browsing, logout
+  redirect, generic wrong-password error).
+- `docs/reports/V0.4-REPORT.md` for the full gate table and unverified list.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added — enterprise governance

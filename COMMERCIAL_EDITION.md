@@ -25,6 +25,7 @@ artificially crippled.
 | API keys max | 50 | 500 | unlimited |
 | Raw-event retention max | 365 days | 730 days | 3650 days |
 | Compliance reporting (`GET /reports/compliance` JSON+markdown, gated 402 on community) | ❌ | ✅ | ✅ |
+| OIDC SSO (`sso` feature: SSO callback gated 402 on lower plans; local users/sessions available on all plans) | ❌ | ❌ | ✅ |
 | Two-person approvals | ✅ (opt-in setting) | ✅ | ✅ |
 | SSO / OIDC | ❌ | ❌ | ✅ (flag only; not implemented) |
 | Private deployment option | ❌ | ❌ | ✅ (flag only) |
@@ -38,8 +39,9 @@ Limits are enforced where implemented:
   `compliance_reports` feature flag is now the first gating feature (admin switches plans
   via `POST /api/v1/admin/plan`, audited, no payment processing).
 
-Feature flags: `compliance_reports` now gates a real feature (Professional+); `sso` and
-`private_deployment` remain placeholders for roadmap work — do not sell them as available.
+Feature flags: `compliance_reports` (Professional+) and `sso` (Enterprise, OIDC SSO gated
+in the callback) now gate real features; `private_deployment` remains a placeholder for
+roadmap work — do not sell it as available.
 
 ## What is NOT part of the commercial layer
 

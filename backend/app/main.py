@@ -17,8 +17,10 @@ from backend.app.api import admin as admin_api
 from backend.app.api import approvals as approvals_api
 from backend.app.api import evidence as evidence_api
 from backend.app.api import investigations as investigations_api
+from backend.app.api import oidc as oidc_api
 from backend.app.api import reports as reports_api
 from backend.app.api import security as security_api
+from backend.app.api import users as users_api
 from backend.app.api.v1 import router as v1_router
 from backend.app.core.config import get_settings
 from backend.app.core.crypto import load_or_create_key, public_key_pem
@@ -38,7 +40,7 @@ from backend.app.domain import models
 from backend.app.evidence import keys as key_service
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 @contextlib.asynccontextmanager
@@ -93,6 +95,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.rate_limit_backend = settings.rate_limit_backend
     app.state.rate_limit_per_minute = settings.rate_limit_per_minute
+    app.state.login_limiter = RateLimiter(settings.login_rate_limit_per_minute)
+    app.state.oidc_cache = {}
     app.state.signing_key = load_or_create_key(settings.signing_key_path)
     app.state.public_key_pem = public_key_pem(app.state.signing_key)
     app.state.key_id = settings.key_id
@@ -180,6 +184,8 @@ def create_app() -> FastAPI:
     app.include_router(admin_api.router)
     app.include_router(approvals_api.router)
     app.include_router(reports_api.router)
+    app.include_router(users_api.router)
+    app.include_router(oidc_api.router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> JSONResponse:

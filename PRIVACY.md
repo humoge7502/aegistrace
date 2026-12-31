@@ -63,6 +63,20 @@ with `[REDACTED]`, and content keys are hashed unless content is explicitly allo
 - **Secrets**: never in source control (CI secret scan); provide via environment variables
   or a secret manager.
 
+## 5b. Console users, sessions and SSO (v0.4)
+
+- `users` stores email, display name, role, auth provider, optional OIDC subject id,
+  status and last-login timestamp. Passwords are stored only as scrypt hashes with a
+  per-user salt; they are never logged or returned. Admin-created/reset passwords are
+  shown exactly once.
+- `user_sessions` stores SHA-256 hashes of session tokens (never the token), creation /
+  expiry / last-seen timestamps, revocation time and the client user-agent string; rows
+  are retained for audit until purged.
+- `oidc_states` holds short-lived (≤10 min) single-use state + nonce + PKCE verifier rows.
+- With OIDC configured, sign-in data (email, name, subject) is received from your IdP;
+  if JIT provisioning is enabled the first SSO sign-in creates a user in the deployment's
+  oldest tenant. Email domains can be restricted (`AEGISTRACE_OIDC_ALLOWED_DOMAINS`).
+
 ## 6. AI-assisted investigation
 
 The deterministic investigation report remains the record — template-generated over stored

@@ -111,6 +111,52 @@ check("note added and listed", true);
 
 check("no uncaught page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
+// 5. human identity: create a console user via the API, sign in with email + password,
+//    then log out (session revoked server-side, cookie cleared, /app redirects to /login)
+const userEmail = `e2e-user-${Date.now()}@example.test`;
+const userPassword = "e2e-strong-password-123";
+const createUser = await fetch(`${API}/api/v1/users`, {
+  method: "POST",
+  headers: { "X-API-Key": KEY, "Content-Type": "application/json" },
+  body: JSON.stringify({ email: userEmail, name: "E2E User", role: "operator", password: userPassword }),
+});
+check("console user created via API", createUser.status === 200, `HTTP ${createUser.status}`);
+
+const userCtx = await browser.newContext();
+const userPage = await userCtx.newPage();
+const userErrors = [];
+userPage.on("pageerror", (err) => userErrors.push(String(err)));
+await userPage.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+await userPage.click('button[role="tab"]:has-text("Email")');
+await userPage.fill("#email", userEmail);
+await userPage.fill("#password", userPassword);
+await userPage.click('button[type="submit"]');
+await userPage.waitForURL((url) => url.pathname === "/app", { timeout: 20000 });
+check("password login redirects to /app", new URL(userPage.url()).pathname === "/app");
+await userPage.goto(`${BASE}/app/investigations`, { waitUntil: "domcontentloaded" });
+const invBody = await userPage.locator("body").innerText();
+check("session user can browse the console", invBody.includes("Investigations") && !invBody.includes("Could not load"));
+
+const logout = await userCtx.request.post(`${BASE}/api/logout`, { maxRedirects: 0 });
+check("logout responds with redirect", logout.status() === 303, `HTTP ${logout.status()}`);
+await userPage.goto(`${BASE}/app`, { waitUntil: "domcontentloaded" });
+check("logged-out session is redirected to /login", new URL(userPage.url()).pathname === "/login");
+
+// wrong password shows the generic error, not account details
+await userPage.fill("#email", userEmail).catch(() => {});
+const stillLogin = new URL(userPage.url()).pathname === "/login";
+if (stillLogin) {
+  await userPage.click('button[role="tab"]:has-text("Email")').catch(() => {});
+  await userPage.fill("#email", userEmail);
+  await userPage.fill("#password", "definitely-the-wrong-password");
+  await userPage.click('button[type="submit"]');
+  await userPage.locator("#login-error").waitFor({ timeout: 15000 });
+  const errText = await userPage.locator("#login-error").innerText();
+  check("wrong password shows generic error", errText.includes("invalid email or password"), errText);
+}
+check("no uncaught page errors (password user)", userErrors.length === 0, userErrors.join(" | "));
+await userCtx.close();
+
 await browser.close();
 if (failures > 0) {
   console.error(`E2E FAILED: ${failures} check(s)`);

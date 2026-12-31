@@ -26,11 +26,13 @@ Prioritised hardening work not yet implemented. Each item notes why it matters a
    transparency log) behind a pluggable signer interface. (DSSE envelopes landed in v0.3.)
 7. **WORM / external anchoring.** Export periodic chain heads to append-only storage (S3
    Object Lock, or a transparency log) so tampering with DB + tenant row is detectable.
-8. **SSO / OIDC + SCIM, user-level RBAC.** API keys remain for agents; humans use SSO with
-   sessions; per-user audit identity. "Enterprise" feature flag already reserved.
+8. ~~**SSO / OIDC + sessions**~~ **OIDC SSO + console users/sessions landed in v0.4**
+   (auth code + PKCE, Enterprise `sso` entitlement, per-user audit identity for sessions).
+   Still open: SCIM lifecycle, SAML, MFA/WebAuthn, refresh-token rotation, project-scoped RBAC.
 9. ~~**Two-person approval for high-risk operations**~~ **Done in v0.3** (erasure, API-key
    revoke/rotate, signing-key rotate/revoke, policy updates, retention enforcement; payload
-   hash-bound, single-use, audited). TODO: tie approvals to user identities once SSO exists.
+   hash-bound, single-use, audited; v0.4 binds requests to the requester's user id or API-key
+   id, so session users cannot self-approve either).
 10. **Host-level runtime agent** (eBPF/process integrity, measured boot/TEE attestation)
     to reduce reliance on self-reported SDK telemetry. This is the biggest security-model
     upgrade (see `THREAT_MODEL.md`).
