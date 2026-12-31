@@ -21,7 +21,6 @@ from backend.app.domain import models
 from backend.app.domain.enums import (
     DetectionBasis,
     DetectionStatus,
-    ExecutionStatus,
     Severity,
 )
 

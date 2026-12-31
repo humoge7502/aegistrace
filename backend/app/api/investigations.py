@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.api.common import MUTATE_ROLES, READ_ROLES, audit_record, iso
+from backend.app.api.common import MUTATE_ROLES, READ_ROLES, audit_record
 from backend.app.api.deps import get_auth, get_db, require_role, tenant_uuid
 from backend.app.collect.schemas import (
     InvestigationCreateIn,

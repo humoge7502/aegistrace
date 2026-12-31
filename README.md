@@ -1,60 +1,83 @@
 # AegisTrace
 
-**Continuous AI Execution Attestation & Runtime Causal Trust**
+**Continuous AI Execution Attestation, Runtime Threat Detection & Verifiable Evidence**
 
-AegisTrace continuously constructs a machine-readable provenance graph of every component
-that influences an AI/agent execution — model, prompt, retrieval, tools, MCP servers,
-dependencies, runtime — compares the **observed** execution against the **expected**
-execution contract, propagates trust and compromise through causal dependencies, and
-issues verifiable per-execution **AI Trust Certificates**.
+AegisTrace answers, with evidence, the questions that matter when an AI system produces an
+output: *Which model, prompts, retrieved documents, tools, MCP servers and dependencies
+influenced it? Did the execution follow the approved path? Was a component compromised — and
+which historical outputs did it affect? Can an auditor verify the record independently?*
 
-It answers, for any AI output:
-
-> Which trusted components caused this output, what was their state at execution time,
-> did the execution path deviate from its expected state, and can we cryptographically
-> and causally prove whether the output should be trusted?
+It ingests machine-readable provenance from a Python SDK, builds a causal execution graph,
+compares **observed** execution against a registered **expected** contract, runs versioned
+runtime detection rules, propagates compromise to affected outputs and certificates, and
+issues Ed25519-signed, independently verifiable evidence.
 
 ---
+
+## What's in v0.2
+
+| Area | Capability |
+|---|---|
+| **Provenance** | SDK events (execution, steps, prompts, outputs, component observations, dependencies), hash-chained raw log per tenant |
+| **Expected vs observed** | Baselines: sequence / allowed-set / policy-only, pinned component digests, prompt hashes, allowed destinations & documents; withheld evidence is a deviation |
+| **Trust** | Explainable severity→state decisions (UNKNOWN ≠ TRUSTED), quarantine, recovery, re-certification (`rerun_of`), compromise propagation, incidents |
+| **Detection** | 12 versioned rules (prompt-injection indicators, tool misuse, suspicious MCP, dependency substitution, model routing, data access, exfiltration, privilege, compromised integration, replay, behaviour deviation, policy bypass) with confidence + basis, feedback loop, optional enforcement |
+| **Blast radius** | Confirmed vs possible exposure, declared-dependency traversal with per-hop confidence, exposure window, affected outputs/users, remediation; forward/backward graph traversal, lineage |
+| **Investigations** | Cases, notes, merged timeline, deterministic generated reports |
+| **Evidence** | Ed25519 in-toto certificates, signing-key registry (rotate/revoke), per-tenant hash chains for events + audit, signed evidence bundles, offline `aegistrace-verify` CLI |
+| **Enterprise** | Tenant isolation, 4-role RBAC, API-key lifecycle (expiry/rotate/revoke), org settings, policy revisions + simulator, usage metering, plan entitlements, retention + erasure workflows, audit chain |
+| **Ingestion** | Sync or queued async (202 jobs, backpressure, standalone workers), event_id idempotency, timestamp validation, per-event error isolation |
+| **SDK** | `@trace` sync/async, steps, child runs, sampling, retries/backoff, spool; OpenAI, Anthropic, Gemini, Azure OpenAI, Bedrock, Hugging Face, LiteLLM, LangChain, LlamaIndex, MCP, RAG, tools |
+| **Console** | Overview, Executions/graph, Components, Security Centre, Investigations, Policy Centre, Evidence Centre, Certificates, Incidents, AttackBench, Administration |
+
+## Quickstart
+
+```bash
+python -m venv .venv && source .venv/Scripts/activate   # Linux/macOS: .venv/bin/activate
+pip install -e ./backend -e ./sdk pytest
+
+uvicorn backend.app.main:app --port 8420                 # prints a bootstrap admin key once
+python demo/killer_demo.py                               # reproducible end-to-end demo
+python examples/simple_llm.py                            # runnable SDK examples (no server)
+pytest backend/tests -q                                  # 104 tests
+```
+
+Console: `cd frontend && npm ci && npm run build && npm start` (set `AEGISTRACE_API_URL`).
+
+Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `backend/` | FastAPI service: provenance ingestion, causal graph, expected-vs-observed deviation detection, trust propagation, policy engine, certificates, incidents, audit |
-| `sdk/` | `aegistrace` Python SDK (`@aegistrace.trace`, integrations for OpenAI / Anthropic / MCP / RAG / tools) |
-| `frontend/` | Next.js console (overview, executions, trust graph, incidents, certificates, AttackBench) |
-| `benchmarks/` | AegisBench performance harness + AttackBench detection suite + baseline comparison |
-| `demo/` | Reproducible end-to-end killer demo |
-| `docs/` | Architecture, research, threat model, design system, task board, ADRs, final report |
+| `backend/` | FastAPI service (ingestion, graph, detection, trust, evidence, impact, investigations, admin) + Alembic migrations + tests |
+| `sdk/` | `aegistrace` Python SDK + integrations + `aegistrace-verify` offline CLI |
+| `frontend/` | Next.js console (Ledger design system) |
+| `benchmarks/` | AttackBench (14+3), DetectionBench (12+4), baseline comparison, perf harness |
+| `demo/` | Reproducible killer demo (trusted → compromise → blast radius → recovery) |
+| `examples/` | Six runnable examples: simple LLM, RAG, tool agent, multi-agent, MCP, enterprise |
+| `scripts/` | migration gate, SBOM generator, secret scan |
+| `docs/` | Architecture, decisions, research, compliance, business packs, state, reports |
 
-## Quickstart (local, no external services)
+## Documentation
 
-```bash
-python -m venv .venv
-source .venv/Scripts/activate      # Windows Git Bash (Linux/macOS: source .venv/bin/activate)
-pip install -e ./backend -e ./sdk
+- Start here: `ARCHITECTURE.md` · `SECURITY.md` · `THREAT_MODEL.md`
+- Developers: `SDK_GUIDE.md` · `API_REFERENCE.md` · `INTEGRATIONS.md` · `CONTRIBUTING.md` · `CHANGELOG.md`
+- Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
+- Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
+- Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
+- Status: `docs/reports/V0.2-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-# start the API (SQLite by default; set DATABASE_URL for PostgreSQL)
-uvicorn backend.app.main:app --port 8420
+## Honest status (v0.2.0)
 
-# run the killer demo (normal → compromise → detection → quarantine → recovery → re-certify)
-python demo/killer_demo.py
-```
+**Verified in this repository:** 104 tests passing, AttackBench 14/14 + DetectionBench 12/12
+with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
+offline bundle verification via CLI, frontend build + live SSR smoke of all console pages.
 
-Default dev bootstrap creates tenant `local` with admin API key printed at startup
-(override with `AEGISTRACE_BOOTSTRAP_KEY`). **Unknown ≠ trusted**: executions without
-sufficient evidence are marked `UNKNOWN`, never silently trusted.
-
-## Tests
-
-```bash
-pytest backend/tests -q
-```
-
-## Status
-
-See `docs/FINAL-REPORT.md` (VERIFIED / PROPOSED / UNVERIFIED classification of all
-claims), `docs/agent-state/PROJECT-STATE.md`, and `docs/tasks/TASK-BOARD.md`.
+**Not verified / not present:** live provider API calls (stub-verified only), Docker compose
+run (no daemon in build env), PostgreSQL load tests, independent penetration test or
+certification, SSO/OIDC, host-level (TEE) attestation, distributed rate limiting,
+production deployment. See `docs/reports/V0.2-REPORT.md` for the full claims matrix.
 
 ## License
 

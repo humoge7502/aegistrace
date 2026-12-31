@@ -5,16 +5,12 @@ propagation -> invalidation -> recovery -> re-certification."""
 from __future__ import annotations
 
 import sys
-import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from backend.app.collect.ingest import process_event
-from backend.app.collect.schemas import EventIn
-from backend.app.core.crypto import canonical_json, verify_with_key
+from backend.app.core.crypto import canonical_json
 from backend.app.domain import models
-from backend.app.domain.enums import CertStatus, NodeKind, TrustState
 
 
 def emit(client, auth_key, events):

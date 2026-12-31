@@ -190,6 +190,6 @@ def test_events_buffer_offline_and_flush():
     ctx = aegistrace.start_run(agent_ref="offline-agent")
     ctx.record_step("model", "m")
     client = aegistrace.get_client()
-    pending = client.flush()  # failed post requeues
+    client.flush()  # failed post requeues
     assert client.pending() >= 1
     aegistrace.end_run()

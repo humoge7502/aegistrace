@@ -132,9 +132,40 @@ implemented, **F** missing, **G** broken/insecure.
 
 ## Work-session log (append-only)
 
-### 2026-12-31 — v0.2 enterprise hardening session
+### 2026-12-31 — v0.2 enterprise hardening session (COMPLETE — verified locally)
 
-Started from the inventory above. Scope executed in this session (each line appended only
-after its tests pass; see `docs/reports/V0.2-REPORT.md` for final verification matrix):
+Full evidence and claim matrix: `docs/reports/V0.2-REPORT.md`; self-review: `V0.2-REVIEW.md`.
 
-- (in progress)
+Moved to **A (implemented + verified)** in this session:
+- Runtime detection engine: 12 rules (AT-D001..D012), confidence/basis, dedupe, feedback
+  loop, optional trust enforcement, API + Security Centre, DetectionBench 12/12 + 4 benign.
+- Blast-radius engine: confirmed vs possible exposure, declared-dependency traversal with
+  per-hop confidence, exposure window, affected users, remediation; `graph/traverse`,
+  `executions/{id}/lineage`, `impact/components/{id}`.
+- Investigation workspace: cases, notes, timeline, deterministic report generation.
+- Evidence: per-tenant hash chains (raw events + audit) with verification endpoints; signing
+  key registry with rotate/revoke; signed evidence bundles; offline `aegistrace-verify` CLI.
+- Enterprise admin: API-key list/rotate/revoke/expiry; org settings; entitlements; policy
+  revisions + simulator; usage metering; retention + erasure workflows.
+- Ingestion v2: event_id idempotency, timestamp validation, per-event error isolation,
+  dependency edges, environment-aware baselines, async queue + backpressure + worker CLI.
+- SDK v0.2: envelope v2, async, child runs, sampling, retries/backoff, spool, canonical
+  hashing fix, 7 new provider/framework integrations, OpenAI/Anthropic async+streaming.
+- Console: Security Centre, Policy Centre, Investigations (list+detail), Evidence Centre,
+  Administration, overview detection tiles; proxy allow-list; live SSR smoke-tested.
+- Tooling/CI: migration gate script, SBOM generator, secret scanner, bandit, Makefile,
+  .env.example, 6 examples + test, 22 root docs + compliance + business packs.
+
+Moved to **B/C** (implemented, partial verification): PostgreSQL runtime (code portable, not
+executed), Docker compose (files maintained, not run), live provider integrations
+(stub-verified), restore drill (procedure only), failure recovery (erasure/retention/queue
+covered; no chaos testing).
+
+Still **E/F (documented/roadmap, not implemented)**: SSO/OIDC + per-user accounts, MFA,
+KMS/HSM signer, Sigstore keyless, TEE/host attestation, distributed rate limiting,
+per-event replay nonces, OTel export, TypeScript SDK, ML-BOM import/export, DSSE, two-person
+approval, external chain anchoring, app-level at-rest encryption.
+
+**Counts after session:** 104 tests passing; 2 new benchmark suites committed; migration
+`d813ad131de1` with legacy-row upgrade + zero drift; docs set complete; frontend build + SSR
+smoke verified. Commits: `a67576e`, `08053d8`, docs commit on top.

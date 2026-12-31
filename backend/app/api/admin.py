@@ -4,7 +4,6 @@ retention, erasure."""
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
@@ -92,9 +91,10 @@ def rotate_api_key(ident: str, request: Request, db: Session = Depends(get_db),
     if row.revoked_at is not None:
         raise HTTPException(status_code=422, detail="key is already revoked")
     tenant = db.get(models.Tenant, tenant_id)
-    total_keys = len(db.execute(
-        select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id)).all())
-    cap_error = entitlements.check_limit(tenant, "api_keys_max", total_keys + 1)
+    active_keys = len(db.execute(
+        select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id,
+                                      models.ApiKey.revoked_at.is_(None))).all())
+    cap_error = entitlements.check_limit(tenant, "api_keys_max", active_keys + 1)
     if cap_error:
         raise HTTPException(status_code=402, detail=cap_error)
     raw = generate_api_key()

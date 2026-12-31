@@ -6,7 +6,11 @@ import { mkdirSync } from "node:fs";
 
 const BASE = process.env.FRONTEND_URL ?? "http://localhost:3000";
 const API = process.env.AEGISTRACE_API_URL ?? "http://127.0.0.1:8420";
-const KEY = process.env.AEGISTRACE_KEY ?? "at_demo_bootstrap_key_do_not_use_in_prod";
+const KEY = process.env.AEGISTRACE_KEY;
+if (!KEY) {
+  console.error("set AEGISTRACE_KEY to a bootstrap/API key before running ui-shots");
+  process.exit(1);
+}
 const OUT = new URL("../docs-ui-shots/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
 mkdirSync(OUT, { recursive: true });

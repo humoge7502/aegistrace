@@ -1,0 +1,81 @@
+# Benchmark Methodology
+
+AegisTrace ships three benchmark families. All are reproducible with one command and write
+result JSON to `docs/benchmarks/`. **Read the threats to validity before citing numbers.**
+
+## 1. AttackBench — expected-vs-observed deviation engine
+
+File: `benchmarks/attackbench/run_attackbench.py` → `docs/benchmarks/attackbench-results.json`.
+
+- **Fixtures**: 14 attack scenarios + 3 benign controls. All are harmless local
+  simulations: components are metadata records; "tampering" = emitting events whose
+  observed digest/step/prompt differs from the registered baseline.
+- **Detection definition**: an attack is detected when the finished execution is NOT
+  `TRUSTED` (integrity event fired, certificate rejected, or post-hoc invalidation/revocation
+  for the historical-compromise scenario).
+- **Isolation**: each scenario runs against a fresh in-process engine + SQLite database.
+- **Metrics**: TP/FN/FP/TN, precision, recall, accuracy.
+- **Latest committed result**: 14/14 attacks, 3/3 benign, P=R=Accuracy=1.0.
+
+## 2. DetectionBench — runtime threat-detection engine
+
+File: `benchmarks/attackbench/run_detection_bench.py` → `docs/benchmarks/detection-bench-results.json`.
+
+- **Fixtures**: 12 attack scenarios, each mapped to the expected rule id(s); 4 benign
+  controls (clean expected run, first run of a new agent, ordinary tool call, deterministic
+  repeat of 2 runs).
+- **Detection definition**: attack = the expected rule id fires on the target execution;
+  benign false positive = *any* rule fires.
+- **Also recorded**: wall time to ingest+process the detection-triggering execution
+  (`detection_processing_ms_median/max`; median ~27 ms, max ~60 ms on the dev machine).
+- **Latest committed result**: 12/12 attacks, 4/4 benign, P=R=Accuracy=1.0.
+
+## 3. Baseline comparison (capability-level ablation)
+
+File: `benchmarks/baseline_comparison.py` → `comparison-results.json`, `comparison.md`.
+
+Compares simplified strategies on the same 17 AttackBench fixtures: SBOM-only,
+digest-attestation-only, provenance-without-expectations, and the full AegisTrace pipeline.
+Earlier milestone result: recall 0.36 / 0.64 / 0.0 / 1.0 respectively. These are *our own*
+simplified baselines, not competitors' products; do not cite as competitor benchmarks.
+
+## 4. Performance harness
+
+File: `benchmarks/perf_benchmark.py` → `docs/benchmarks/perf-results.json`.
+
+- Single machine, single process, SQLite, in-process engine (no HTTP overhead).
+- Workload: 200 complete executions (model/retrieval/mcp/tool steps + prompt + output),
+  then compromise one component and measure propagation over 200 executions/outputs/certs,
+  then impact query.
+- Typical numbers observed across runs on the dev machine (they vary run to run):
+  ingestion ~180–250 events/s, per-execution avg ~32–44 ms, p95 ~42–60 ms, compromise
+  propagation ~170–420 ms, impact query ~60–102 ms, DB ~4.2 MB. Read the committed JSON for
+  the latest recorded run.
+- Ingestion throughput dropped from v0.1 (~490 ev/s) because v0.2 adds per-event hash
+  chaining, detection evaluation and prior-execution queries per finish. That trade-off is
+  deliberate and measured here.
+
+## Threats to validity (apply to all three)
+
+1. **Fixture/detector co-authorship.** The same authors wrote scenarios and detectors; an
+   independent red team would likely find false positives/negatives our fixtures miss.
+   External review is required before any external performance claim.
+2. **Small benign set.** 3 (AttackBench) / 4 (DetectionBench) benign controls cannot
+   estimate real-world false-positive rates. Treat 1.0 precision as "no FP on these
+   fixtures", nothing more.
+3. **Synthetic local environment.** SQLite, one process, no network latency, no PostgreSQL,
+   no concurrent writers. Numbers are regression signals, not capacity guarantees.
+4. **Metadata self-report.** Detection rules see only what the instrumented app supplies.
+   Real-world coverage depends on integration metadata quality.
+5. **No statistical uncertainty.** Counts are deterministic fixtures; no confidence
+   intervals or significance tests are meaningful at n=12–17. Do not over-interpret.
+
+## Reproduce
+
+```bash
+python benchmarks/attackbench/run_attackbench.py
+python benchmarks/attackbench/run_detection_bench.py
+python benchmarks/baseline_comparison.py
+python benchmarks/perf_benchmark.py
+```
+All four run in CI as regression gates.

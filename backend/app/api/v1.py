@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -51,12 +51,10 @@ from backend.app.domain.enums import (
     FingerprintMode,
     IncidentStatus,
     NodeKind,
-    PolicyAction,
     Role,
     TrustState,
 )
 from backend.app.evidence import keys as key_service
-from backend.app.graph import service as graph
 from backend.app.impact import service as impact
 from backend.app.policy.engine import effective_rules, simulate as simulate_policy
 from backend.app.trust import engine as trust
@@ -683,9 +681,10 @@ def create_api_key(body: ApiKeyCreateIn, request: Request, db: Session = Depends
     require_role(auth, minimum=Role.ADMIN)
     tenant_id = tenant_uuid(auth)
     tenant = db.get(models.Tenant, tenant_id)
-    total_keys = len(db.execute(
-        select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id)).all())
-    cap_error = entitlements.check_limit(tenant, "api_keys_max", total_keys + 1)
+    active_keys = len(db.execute(
+        select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id,
+                                      models.ApiKey.revoked_at.is_(None))).all())
+    cap_error = entitlements.check_limit(tenant, "api_keys_max", active_keys + 1)
     if cap_error:
         raise HTTPException(status_code=402, detail=cap_error)
     raw = generate_api_key()

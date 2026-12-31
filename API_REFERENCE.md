@@ -1,0 +1,138 @@
+# AegisTrace API Reference (v1, v0.2.0)
+
+Base URL: `http://<host>:8420`. All `/api/v1/*` endpoints (except `/keys/public`) require
+`X-API-Key: at_...` (or `Authorization: Bearer at_...`).
+
+**Roles** — `admin` > `operator` > `agent` (ingest-only) and `viewer` (read-only):
+- read endpoints: admin, operator, viewer
+- ingest endpoints: admin, operator, agent
+- mutate endpoints (baselines, component trust, incidents, notes, investigations, feedback): admin, operator
+- admin endpoints (policies, API keys, org, keys rotate/revoke, audit, retention, erasure): admin
+
+OpenAPI schema is served at `/openapi.json` and Swagger UI at `/docs`.
+
+## Ingestion
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| POST | `/api/v1/events/batch` | ingest | Body `{events:[{kind, execution_external_id, event_id?, schema_version?, ts?, payload}]}` (`1..1000` events). Query `on_error=strict\|continue` (default strict → 422 on first bad event; continue → per-event savepoint isolation, returns `accepted/rejected/errors/results`). Query `sync=1` bypasses the async queue. When `AEGISTRACE_INGEST_ASYNC=true` returns **202** `{queued:true, job_id}`; **503** + `Retry-After` when the queue is full. |
+| GET | `/api/v1/ingest/jobs/{job_id}` | admin, operator, agent | Async job status: `queued\|processing\|done\|failed`, attempts, result/error, timestamps. |
+
+Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.ended`,
+`component.observed`, `component.dependency`, `output.produced`, `prompt.pinned`.
+`execution.started` payload: `agent_ref`, `agent_version?`, `environment?`, `project?`,
+`trace_id?`, `parent_execution_id?`, `rerun_of?`, `user_ref?`. Timestamps more than
+`AEGISTRACE_EVENT_TIMESTAMP_SKEW_SECONDS` (300s) in the future are rejected.
+
+## Baselines (expected execution contract)
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| POST | `/api/v1/baselines` | admin, operator | Body: `agent_ref`, `agent_version?`, `environment?`, `mode` (`sequence\|allowed_set\|policy_only`), `steps[]` (`seq,kind,target,digest?,version?`), `allowed{}`, `component_digests{}`, `prompt_hashes{}`, `allowed_destinations[]`, `document_hashes[]`. |
+| GET | `/api/v1/baselines` | read | List active/inactive baselines with documents. |
+
+## Executions
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/executions` | read | Filters: `limit` (≤200), `offset`, `agent_ref`, `trust_state`, `status`, `environment`, `project`. Ordered newest first, no steps. |
+| GET | `/api/v1/executions/{id_or_external_id}` | read | Full execution incl. steps, fingerprint, meta. |
+| GET | `/api/v1/executions/{id}/passport` | read | AI Execution Passport: components (digest expected/observed, trust), outputs, trust decisions, integrity events, detections, certificate (with statement). |
+| GET | `/api/v1/executions/{id}/graph` | read | Nodes/edges for the execution graph + deviating component flags. |
+| GET | `/api/v1/executions/{id}/lineage` | read | Reverse provenance: components, baseline, outputs, trust decisions. |
+| GET | `/api/v1/executions/{id}/evidence` | read | Signed, self-contained evidence bundle for offline verification. |
+| DELETE | `/api/v1/executions/{id}` | admin | Irreversible erasure (GDPR/DPDP request). Query `reason=`. Records an erasure-log entry so hash-chain verification accepts the gap; audited. |
+
+## Graph, components, impact
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/graph/traverse` | read | `node_kind=component\|execution\|output`, `node_id=<uuid>`, `direction=forward\|backward`, `max_depth≤10`. Returns nodes with per-hop `confidence` (STEP/PRODUCED=1.0, DEPENDS_ON=0.8/hop) and `basis` (`observed_causal_edge` vs `declared_dependency`). |
+| GET | `/api/v1/components` | read | Optional `kind`, `limit≤1000`. |
+| GET | `/api/v1/components/{id}/impact` | read | Live "what depends on this component" view (executions/outputs/certificates). |
+| GET | `/api/v1/impact/components/{id}` | read | Blast-radius analysis: confirmed vs possible exposure, dependent components, exposure window, outputs, certificates, affected users, remediation, report text. Query `since`/`until` ISO-8601. |
+| POST | `/api/v1/components/{id}/trust` | admin, operator | `{state: COMPROMISED\|TRUSTED, reason, new_digest?, compromised_since?}`. COMPROMISED propagates (executions→outputs→certificates→incident); TRUSTED = recovery (re-execution required to re-certify). Audited. |
+
+## Integrity events, incidents, certificates
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/integrity-events` | read | Latest deviations (`limit≤500`). |
+| GET | `/api/v1/incidents` | read | Incidents with evidence (affected executions/outputs/certificates). |
+| POST | `/api/v1/incidents/{id}/actions` | admin, operator | `{action: contain\|recover\|resolve\|rerun_note, reason, new_digest?}`. |
+| GET | `/api/v1/certificates` | read | List certificates (serial, status, key_id, signature, ...). |
+| GET | `/api/v1/certificates/{serial}` | read | Certificate incl. in-toto statement. |
+| POST | `/api/v1/certificates/{serial}/verify` | read | `{valid, reason, status, statement}` — signature (registry key by key_id) + revocation status + subject fingerprint match. |
+
+## Detections (Security Centre)
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/detections` | read | Filters: `severity`, `status`, `category`, `rule_id`, `execution_id` (uuid or external id), `limit≤500`, `offset`. |
+| GET | `/api/v1/detections/summary` | read | Totals by severity/status/category, open count. |
+| GET | `/api/v1/detections/{id}` | read | Single detection with evidence. |
+| POST | `/api/v1/detections/{id}/feedback` | admin, operator | `{status: acknowledged\|false_positive\|resolved\|open, note}`. Stored on the detection + audited. |
+| GET | `/api/v1/security/summary` | read | Detection summary + open incidents + recent detections. |
+
+## Policies
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/policies` | read | Policies + effective rules. |
+| PUT | `/api/v1/policies/{id}` | admin | Body = rules object. Validated keys: `critical/high/medium/low/no_baseline` (UNTRUSTED\|DEGRADED\|UNKNOWN), `quarantine_outputs`, `certify_trusted`, `compromised_propagation` (all_history\|from_compromise_time), `enforce_detections` (bool), `detection_min_confidence` (0..1). Creates a PolicyRevision. |
+| GET | `/api/v1/policies/{id}/revisions` | read | Revision history (newest first). |
+| POST | `/api/v1/policies/{id}/test` | read | Dry-run: `{deviations:[{severity}], detections:[{severity,confidence}], has_baseline, has_steps}` → `{resulting_state, worst_severity, reason, enforced_detections, quarantine_outputs, would_certify}`. |
+
+## Evidence & signing keys
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/keys/public` | *(none)* | Public verification keys (non-revoked). |
+| GET | `/api/v1/keys` | read | Full registry incl. retired/revoked metadata and public PEMs. |
+| POST | `/api/v1/keys/rotate` | admin | Retire active key, generate + activate new Ed25519 key. Old certificates keep verifying. Audited. |
+| POST | `/api/v1/keys/{key_id}/revoke` | admin | Body `{reason}`. Only non-active keys; certificates signed by it stop verifying. Audited. |
+| GET | `/api/v1/evidence/chain/verify` | read | Verify raw-event + audit hash chains (`valid`, checked, floor/head seq, errors). |
+| GET | `/api/v1/audit/verify` | admin | Verify audit chain only. |
+
+## Investigations
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| POST | `/api/v1/investigations` | admin, operator | `{title, description?, severity?, root_component_id?}`. |
+| GET | `/api/v1/investigations` | read | List with note counts. |
+| GET | `/api/v1/investigations/{id}` | read | Detail incl. notes + stored report. |
+| PATCH | `/api/v1/investigations/{id}` | admin, operator | `{status?, description?, severity?}`; resolving stamps `resolved_at`. |
+| POST | `/api/v1/investigations/{id}/notes` | admin, operator | `{body}`. |
+| GET | `/api/v1/investigations/{id}/timeline` | read | Merged notes, exposure, detections, outputs, certificates, incidents. |
+| POST | `/api/v1/investigations/{id}/report` | read | Build/return deterministic report (stored on the investigation). |
+
+## Auth & administration
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| POST | `/api/v1/auth/keys` | admin | `{name, role, description?, expires_in_days?}` → raw key shown once. Plan key-count limit enforced (402). |
+| POST | `/api/v1/auth/verify` | any key | `{tenant_id, role, key_name}`. |
+| GET | `/api/v1/auth/keys` | admin | List keys (never hashes or raw keys). |
+| POST | `/api/v1/auth/keys/{id}/rotate` | admin | New key same role/name; old revoked; `rotated_from` link. |
+| POST | `/api/v1/auth/keys/{id}/revoke` | admin | Query `reason=`. Cannot revoke the last active admin key (422). |
+| GET | `/api/v1/org` | read | Org name, plan, settings, effective values, limits, features. |
+| PUT | `/api/v1/org` | admin | `{name?, retention_days?, allow_content?}`; retention above plan limit → 402. |
+| GET | `/api/v1/entitlements` | read | Plan limits + feature flags. |
+| GET | `/api/v1/usage` | read | Query `days≤366`: daily + total usage counters (`events_ingested`, `executions_started`, `outputs_produced`, `detections_created`, `certificates_issued`). |
+| POST | `/api/v1/admin/retention/run` | admin | Query `dry_run=true\|false`. Prunes raw events older than tenant retention; advances chain floor anchor; audited. |
+| GET | `/api/v1/audit` | admin | Latest audit rows (hash-chained) `limit≤500`. |
+| GET | `/api/v1/overview` | read | Aggregated dashboard counts (SQL aggregates), open incidents, recent integrity events, open detections, recent detections. |
+
+## Operations endpoints
+
+| Path | Auth | Description |
+|---|---|---|
+| `/healthz` | none | Liveness `{status, version}`. |
+| `/readyz` | none | DB connectivity readiness (503 on failure). |
+| `/metrics` | admin key | Prometheus text counters (`events_ingested`, `events_queued`, `components_compromised`, `api_keys_rotated`, `detection_feedback`, `executions_erased`, ...) + `aegistrace_ingest_queue_depth` gauge. |
+
+## Errors
+
+`400` malformed id, `401` missing/invalid/expired key, `402` plan limit exceeded,
+`403` role insufficient, `404` not found (tenant-scoped — cross-tenant ids return 404),
+`409` name conflict, `422` validation/business rule, `429` rate limited, `503` queue full.

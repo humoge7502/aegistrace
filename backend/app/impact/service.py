@@ -60,7 +60,6 @@ def _parse_dt(value: str | None) -> datetime | None:
 def _edge_adjacency(session: Session, tenant_id: uuid.UUID, kind: str, node_id: uuid.UUID,
                     direction: str, depth_max: int = 6) -> dict:
     """BFS over tenant edges. Returns node path info + touched edges."""
-    frontier = {(kind, node_id)}
     visited = {(kind, node_id)}
     nodes: dict[str, dict] = {}
     edges_out: dict[str, dict] = {}

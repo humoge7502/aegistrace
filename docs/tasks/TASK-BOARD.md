@@ -25,7 +25,28 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-070 | Research docs integration + FINAL-REPORT.md | Research | AT-002, all | done | docs/FINAL-REPORT.md |
 | AT-080 | Final audit (arch/security/QA/UX/red-team self-critique) | All | AT-070 | done | docs/agent-state/AUDIT-FINDINGS.md (21 findings; HIGH+MED fixed) |
 
+## v0.2.0 — verification, detection, evidence & enterprise (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-100 | Detection engine: 12 versioned rules, confidence/basis, dedupe, feedback, policy enforcement | Security | AT-012 | done | backend/app/detect, tests, DetectionBench 12+4 |
+| AT-101 | Blast radius + traversal + lineage + investigation workspace | Provenance | AT-013 | done | backend/app/impact, backend/app/investigations, tests |
+| AT-102 | Hash chains (raw events, audit) + signing-key registry + evidence bundles + offline CLI | Evidence | AT-015 | done | backend/app/evidence, sdk/aegistrace/verify.py, tests |
+| AT-103 | Enterprise admin: API-key lifecycle, org settings, entitlements, policy revisions/simulator, usage, retention/erasure | Backend | AT-016 | done | backend/app/api/{admin,evidence,investigations,security,common}.py, tests |
+| AT-104 | Ingestion v2: idempotency, timestamp validation, error isolation, async queue + worker, dependencies | Backend | AT-011 | done | backend/app/collect/{queue,worker}.py, tests |
+| AT-105 | SDK v0.2: async, child runs, sampling, retries/spool, 7 new integrations, canonical hash fix | SDK | AT-020 | done | sdk/aegistrace, tests |
+| AT-106 | Console: Security Centre, Policy Centre, Investigations, Evidence Centre, Administration, overview tiles | Frontend | AT-103 | done | frontend/app/app/*, components, SSR smoke |
+| AT-107 | Migration d813ad131de1 + drift gate script | Backend | AT-010 | done | scripts/check_migrations.py |
+| AT-108 | CI: migration gate, DetectionBench, bandit, secret scan, SBOM, pip-audit (info) | DevOps | AT-100..107 | done (workflow; remote run pending) | .github/workflows/ci.yml |
+| AT-109 | Examples (6 runnable) + test | DX | AT-105 | done | examples/, test_examples.py |
+| AT-110 | 22 root docs + compliance/business packs + Makefile + .env.example | Docs | all | done | root *.md, docs/compliance, docs/business |
+| AT-111 | Final report + self-review + state updates | Docs | AT-110 | done | docs/reports/V0.2-REPORT.md, V0.2-REVIEW.md |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
 - Q-2 Real-provider smoke tests deferred (no API keys available in environment; stubs used).
+- Q-5 (v0.2) PostgreSQL runtime + load test not executed (SQLite suite only).
+- Q-6 (v0.2) Remote GitHub Actions run not yet observed; gates pass locally.
+- Q-7 (v0.2) Restore drill not executed; procedure in DISASTER_RECOVERY.md.
+- Q-8 (v0.2) Independent red-team review of detection fixtures/rules pending.

@@ -128,13 +128,18 @@ class CollectorClient:
                     json={"events": combined},
                 )
                 if resp.status_code in (400, 401, 403, 404, 422):
-                    # permanent client error: retrying the same payload cannot succeed
-                    raise _PermanentDeliveryError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+                    # permanent client error: retrying the same payload cannot succeed.
+                    # Drop it rather than poison the spool forever; callers see a warning.
+                    import warnings
+                    warnings.warn(
+                        f"aegistrace: collector rejected {len(combined)} event(s) with "
+                        f"HTTP {resp.status_code} (not retried): {resp.text[:160]}",
+                        RuntimeWarning, stacklevel=2)
+                    self._clear_spool()
+                    return
                 resp.raise_for_status()
                 self._clear_spool()
                 return
-            except _PermanentDeliveryError:
-                break
             except Exception:
                 if attempt + 1 < self.max_retries and self.backoff_base:
                     time.sleep(self.backoff_base * (2 ** attempt))
@@ -186,7 +191,3 @@ class CollectorClient:
         finally:
             if self._client is not None:
                 self._client.close()
-
-
-class _PermanentDeliveryError(Exception):
-    pass
