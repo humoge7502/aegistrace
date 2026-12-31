@@ -81,6 +81,34 @@ def get_execution_by_external(session: Session, tenant_id: uuid.UUID, external_i
     ).scalar_one_or_none()
 
 
+def record_dependency(session: Session, tenant_id: uuid.UUID,
+                      source: models.Component, target: models.Component,
+                      relation: str | None = None) -> models.Edge:
+    """Declared dependency edge: source -depends_on-> target (idempotent)."""
+    existing = session.execute(
+        select(models.Edge).where(
+            models.Edge.tenant_id == tenant_id,
+            models.Edge.src_kind == NodeKind.COMPONENT,
+            models.Edge.src_id == source.id,
+            models.Edge.dst_kind == NodeKind.COMPONENT,
+            models.Edge.dst_id == target.id,
+            models.Edge.kind == EdgeKind.DEPENDS_ON,
+        )
+    ).scalars().first()
+    if existing is not None:
+        return existing
+    edge = models.Edge(
+        tenant_id=tenant_id,
+        src_kind=NodeKind.COMPONENT, src_id=source.id,
+        dst_kind=NodeKind.COMPONENT, dst_id=target.id,
+        kind=EdgeKind.DEPENDS_ON, execution_id=None, seq=None,
+        expected=True, ts=models.utcnow(),
+    )
+    session.add(edge)
+    session.flush()
+    return edge
+
+
 def record_step(
     session: Session,
     tenant_id: uuid.UUID,

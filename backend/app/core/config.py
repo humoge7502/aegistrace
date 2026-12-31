@@ -36,9 +36,20 @@ class Settings(BaseSettings):
     # --- CORS ---
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
+    # --- ingestion ---
+    ingest_async: bool = False              # when True, POST /events/batch enqueues and returns 202
+    ingest_worker_enabled: bool = True      # in-process queue worker (disable when running external workers)
+    ingest_async_poll_seconds: float = 0.5
+    ingest_queue_max: int = 5_000           # backpressure: max queued jobs before 503
+    event_timestamp_skew_seconds: int = 300  # reject client timestamps too far in the future
+
+    # --- detection ---
+    detections_enabled: bool = True
+
     # --- misc ---
     log_level: str = "INFO"
     retention_days: int = 365
+    default_plan: str = "community"
 
 
 @lru_cache

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aegistrace"
-version = "0.1.0"
-description = "AegisTrace Python SDK — continuous AI execution attestation (@trace, OpenAI/Anthropic/MCP/RAG integrations)"
+version = "0.2.0"
+description = "AegisTrace Python SDK — continuous AI execution attestation, runtime detection hooks and offline evidence verification"
 requires-python = ">=3.11"
 dependencies = [
   "httpx>=0.27",
@@ -14,6 +14,13 @@ dependencies = [
 [project.optional-dependencies]
 openai = ["openai>=1.30"]
 anthropic = ["anthropic>=0.30"]
+verify = ["cryptography>=42.0"]
+
+[project.scripts]
+aegistrace-verify = "aegistrace.verify:main"
 
 [tool.setuptools.packages.find]
 include = ["aegistrace*"]
+
+[tool.setuptools.package-data]
+aegistrace = ["py.typed"]

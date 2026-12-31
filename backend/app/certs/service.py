@@ -92,6 +92,8 @@ def issue_certificate(
     )
     session.add(cert)
     session.flush()
+    from backend.app.core.usage import bump_usage
+    bump_usage(session, tenant_id, certificates_issued=1)
     return cert
 
 
@@ -112,7 +114,13 @@ def verify_statement(statement: dict, signature_b64: str, public_pem: bytes,
 
 
 def verify_certificate(session: Session, tenant_id: uuid.UUID, serial: str,
-                       public_pem: bytes) -> VerificationResult:
+                       public_pem: bytes | None = None) -> VerificationResult:
+    """Verify a stored certificate.
+
+    The public key is resolved from the signing-key registry by the certificate's
+    `key_id` (rotation-safe). A revoked signing key invalidates everything it
+    signed. `public_pem` is only a fallback for certificates issued before the
+    registry existed."""
     cert = session.execute(
         select(models.Certificate).where(
             models.Certificate.tenant_id == tenant_id, models.Certificate.serial == serial)
@@ -123,8 +131,21 @@ def verify_certificate(session: Session, tenant_id: uuid.UUID, serial: str,
     execution = session.get(models.Execution, cert.execution_id)
     if execution is None:
         return VerificationResult(False, "referenced execution missing", cert)
+
+    from backend.app.domain.enums import KeyStatus
+    key_row = session.get(models.SigningKey, cert.key_id)
+    if key_row is not None:
+        if key_row.status == KeyStatus.REVOKED:
+            return VerificationResult(
+                False, f"signing key {cert.key_id} REVOKED: {key_row.revoked_reason}", cert)
+        verify_pem = key_row.public_pem.encode("ascii")
+    elif public_pem is not None:
+        verify_pem = public_pem
+    else:
+        return VerificationResult(False, f"unknown signing key {cert.key_id}", cert)
+
     result = verify_statement(
-        cert.statement, cert.signature, public_pem,
+        cert.statement, cert.signature, verify_pem,
         status=cert.status.value,
         execution_fingerprint=execution.fingerprint,
     )

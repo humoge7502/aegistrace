@@ -1,8 +1,18 @@
-"""Anthropic integration — instrument a messages client."""
+"""Anthropic integration — instrument a messages client (sync or async).
+
+Usage:
+    from aegistrace.integrations import anthropic as at_anthropic
+    at_anthropic.instrument(client)     # Anthropic() or AsyncAnthropic()
+
+Records a model step with hashed prompt and system-prompt hash. Streaming calls
+are recorded at invocation time with meta.stream=True. Stub-verified; live path
+UNVERIFIED without credentials.
+"""
 
 from __future__ import annotations
 
 import functools
+import inspect
 import threading
 
 from aegistrace.context import current_run
@@ -10,6 +20,28 @@ from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
 _instrumented: set[int] = set()
+
+
+def _build_meta(kwargs: dict) -> tuple[str, dict]:
+    model = kwargs.get("model") or "unknown"
+    meta: dict = {"provider": "anthropic"}
+    system = kwargs.get("system")
+    messages = kwargs.get("messages")
+    if system:
+        meta["system_prompt_hash"] = hash_content(system)
+    if messages is not None:
+        meta["prompt_hash"] = hash_content(messages)
+    if kwargs.get("stream"):
+        meta["stream"] = True
+    return str(model), meta
+
+
+def _usage(meta: dict, result) -> None:
+    usage = getattr(result, "usage", None)
+    if usage is None:
+        return
+    meta["usage"] = {"input_tokens": getattr(usage, "input_tokens", None),
+                     "output_tokens": getattr(usage, "output_tokens", None)}
 
 
 def instrument(client) -> None:
@@ -20,27 +52,37 @@ def instrument(client) -> None:
         _instrumented.add(key)
     original = client.messages.create
 
+    if inspect.iscoroutinefunction(original):
+        @functools.wraps(original)
+        async def async_wrapper(*args, **kwargs):
+            run = current_run()
+            if run is None:
+                return await original(*args, **kwargs)
+            model, meta = _build_meta(kwargs)
+            result = await original(*args, **kwargs)
+            _usage(meta, result)
+            if not run.finished:
+                run.record_step("model", f"anthropic/{model}", meta=meta)
+            return result
+
+        client.messages.create = async_wrapper
+        return
+
     @functools.wraps(original)
     def wrapper(*args, **kwargs):
         run = current_run()
         if run is None:
             return original(*args, **kwargs)
-        model = kwargs.get("model") or (args[0] if args else "unknown")
-        system = kwargs.get("system")
-        messages = kwargs.get("messages")
-        meta: dict = {"provider": "anthropic"}
-        if system:
-            meta["system_prompt_hash"] = hash_content(system)
-        if messages:
-            meta["prompt_hash"] = hash_content(messages)
+        model, meta = _build_meta(kwargs)
         result = original(*args, **kwargs)
-        usage = getattr(result, "usage", None)
-        if usage is not None:
-            meta["usage"] = {
-                "input_tokens": getattr(usage, "input_tokens", None),
-                "output_tokens": getattr(usage, "output_tokens", None),
-            }
-        run.record_step("model", f"anthropic/{model}", meta=meta)
+        _usage(meta, result)
+        if not run.finished:
+            run.record_step("model", f"anthropic/{model}", meta=meta)
         return result
 
     client.messages.create = wrapper
+
+
+def uninstrument(client) -> None:
+    with _lock:
+        _instrumented.discard(id(client))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -13,6 +14,11 @@ from backend.app.core.security import hash_api_key
 from backend.app.domain.enums import Role
 
 ROLE_ORDER = {Role.VIEWER: 0, Role.AGENT: 1, Role.OPERATOR: 2, Role.ADMIN: 3}
+LAST_USED_TOUCH_INTERVAL = timedelta(seconds=60)
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def get_db(request: Request):
@@ -51,8 +57,16 @@ def get_auth(
     ).scalar_one_or_none()
     if row is None or row.revoked_at is not None:
         raise HTTPException(status_code=401, detail="invalid or revoked API key")
+    now = datetime.now(timezone.utc)
+    if row.expires_at is not None and _aware(row.expires_at) <= now:
+        raise HTTPException(status_code=401, detail="API key expired")
 
-    return {"tenant_id": row.tenant_id, "role": Role(row.role), "key_name": row.name, "key_id": row.id}
+    # touch last_used_at at most once per minute per key (avoids a write per request)
+    if row.last_used_at is None or now - _aware(row.last_used_at) > LAST_USED_TOUCH_INTERVAL:
+        row.last_used_at = now
+
+    return {"tenant_id": row.tenant_id, "role": Role(row.role), "key_name": row.name,
+            "key_id": row.id}
 
 
 def require_role(auth: dict, allowed: set[Role] | None = None, minimum: Role | None = None) -> None:

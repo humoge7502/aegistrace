@@ -6,11 +6,16 @@ import hashlib
 import json
 
 
+def canonical_json(obj: object) -> bytes:
+    """Must match backend.app.core.crypto.canonical_json exactly."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
 def hash_content(content: object) -> str:
     if isinstance(content, str):
         data = content.encode("utf-8")
     elif isinstance(content, (dict, list)):
-        data = json.dumps(content, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        data = canonical_json(content)
     else:
         data = str(content).encode("utf-8")
     return "sha256:" + hashlib.sha256(data).hexdigest()

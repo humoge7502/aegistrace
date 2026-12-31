@@ -73,19 +73,32 @@ def decide_execution(
     policy_rules: dict | None = None,
     baseline: models.Baseline | None = None,
     cert_issuer: Callable | None = None,
+    detections: list[dict] | None = None,
 ) -> TrustState:
-    """Map deviations -> trust state per policy; update outputs; maybe certify."""
+    """Map deviations (+ optionally enforced detections) -> trust state per policy;
+    update outputs; maybe certify."""
     rules = effective_rules(policy_rules)
     severity_name: str | None = None
+
+    enforced: list[dict] = []
+    if detections and rules.get("enforce_detections"):
+        min_conf = float(rules.get("detection_min_confidence", 0.6))
+        enforced = [d for d in detections if float(d.get("confidence", 0)) >= min_conf]
+
     if not (execution.steps or []):
         # no evidence at all: collector down / events lost -> UNKNOWN, never DEGRADED
         new_state = TrustState.UNKNOWN
         reason = "No provenance steps recorded (missing evidence)"
-    elif deviations:
-        worst = max((severity_rank(d["severity"]) for d in deviations))
+    elif deviations or enforced:
+        severity_pool = [d["severity"] for d in deviations]
+        severity_pool += [d["severity"] for d in enforced]
+        worst = max(severity_rank(s) for s in severity_pool)
         severity_name = [s.value for s in Severity][worst]
         new_state = TrustState(rules.get(severity_name, TrustState.DEGRADED.value))
-        reason = f"{len(deviations)} integrity deviation(s); worst severity {severity_name}"
+        reason = f"{len(deviations)} integrity deviation(s)"
+        if enforced:
+            reason += f", {len(enforced)} detection(s) enforced"
+        reason += f"; worst severity {severity_name}"
     elif baseline is None:
         new_state = TrustState(rules.get("no_baseline", TrustState.UNKNOWN.value))
         reason = "No expected-state baseline registered for this agent"
@@ -96,6 +109,7 @@ def decide_execution(
     evidence = {
         "severity_worst": severity_name,
         "integrity_event_ids": [str(i) for i in integrity_event_ids],
+        "detection_ids": [str(d.get("id")) for d in (detections or [])],
         "deviations": deviations,
         "baseline_id": str(baseline.id) if baseline else None,
         "fingerprint": execution.fingerprint,

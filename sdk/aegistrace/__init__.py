@@ -18,11 +18,21 @@ unless capture_content=True is passed explicitly (ADR-005).
 """
 
 from aegistrace.client import CollectorClient
-from aegistrace.context import RunContext, current_run, get_client, init, pin_prompt, start_run, step, end_run
+from aegistrace.context import (
+    RunContext,
+    child_run,
+    current_run,
+    end_run,
+    get_client,
+    init,
+    pin_prompt,
+    start_run,
+    step,
+)
 from aegistrace.decorators import trace
 
 __all__ = [
-    "CollectorClient", "RunContext", "current_run", "get_client", "init", "pin_prompt",
-    "start_run", "step", "end_run", "trace",
+    "CollectorClient", "RunContext", "child_run", "current_run", "get_client", "init",
+    "pin_prompt", "start_run", "step", "end_run", "trace",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

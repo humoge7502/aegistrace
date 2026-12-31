@@ -53,6 +53,7 @@ class EventKind(StrEnum):
     STEP_STARTED = "step.started"
     STEP_ENDED = "step.ended"
     COMPONENT_OBSERVED = "component.observed"
+    COMPONENT_DEPENDENCY = "component.dependency"
     OUTPUT_PRODUCED = "output.produced"
     PROMPT_PINNED = "prompt.pinned"
 
@@ -132,3 +133,37 @@ class FingerprintMode(StrEnum):
     SEQUENCE = "sequence"  # exact ordered steps expected
     ALLOWED_SET = "allowed_set"  # steps must be within allowed sets, any order
     POLICY_ONLY = "policy_only"  # digest checks only; path unconstrained
+
+
+class KeyStatus(StrEnum):
+    ACTIVE = "active"
+    RETIRED = "retired"  # rotation: old signatures still verify
+    REVOKED = "revoked"  # compromise: signatures no longer verify
+
+
+class DetectionStatus(StrEnum):
+    OPEN = "open"
+    ACKNOWLEDGED = "acknowledged"
+    FALSE_POSITIVE = "false_positive"
+    RESOLVED = "resolved"
+
+
+class DetectionBasis(StrEnum):
+    """How a detection is grounded. Never conflate the two."""
+
+    OBSERVED = "observed"  # directly present in recorded execution telemetry
+    INFERRED = "inferred"  # heuristic interpretation of observed telemetry
+
+
+class InvestigationStatus(StrEnum):
+    OPEN = "open"
+    ACTIVE = "active"
+    CONTAINED = "contained"
+    RESOLVED = "resolved"
+
+
+class IngestJobStatus(StrEnum):
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    DONE = "done"
+    FAILED = "failed"

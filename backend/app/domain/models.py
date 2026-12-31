@@ -6,6 +6,9 @@ Design notes (see docs/decisions/ADR-001..003):
   recursive CTEs, supported identically on SQLite and PostgreSQL.
 - Every row is tenant-scoped. Tenancy is enforced in the query layer, not by
   relying on client-supplied ids.
+- Raw events and audit rows are hash-chained per tenant (`chain_seq`, `prev_hash`,
+  `entry_hash`); the tenant row holds the chain head and, after retention pruning,
+  the floor anchor.
 """
 
 from __future__ import annotations
@@ -31,18 +34,25 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from backend.app.domain.enums import (
     CertStatus,
     ComponentKind,
+    DetectionBasis,
+    DetectionStatus,
     EdgeKind,
     EventKind,
     ExecutionStatus,
     FingerprintMode,
     IncidentStatus,
+    IngestJobStatus,
     IntegrityKind,
+    InvestigationStatus,
+    KeyStatus,
     NodeKind,
     PolicyAction,
     Role,
     Severity,
     TrustState,
 )
+
+GENESIS_HASH = "genesis"
 
 
 def utcnow() -> datetime:
@@ -62,6 +72,19 @@ class Tenant(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(120), unique=True)
+    # plan boundary (billing-ready; no payment processing is wired in)
+    plan: Mapped[str] = mapped_column(String(32), default="community")
+    # org settings: {"retention_days": int|None, "allow_content": bool|None}
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    # per-tenant hash-chain heads (raw events, audit log)
+    event_chain_seq: Mapped[int] = mapped_column(Integer, default=0)
+    event_chain_head: Mapped[str] = mapped_column(String(80), default=GENESIS_HASH)
+    event_chain_floor_seq: Mapped[int] = mapped_column(Integer, default=0)
+    event_chain_floor_hash: Mapped[str] = mapped_column(String(80), default=GENESIS_HASH)
+    audit_chain_seq: Mapped[int] = mapped_column(Integer, default=0)
+    audit_chain_head: Mapped[str] = mapped_column(String(80), default=GENESIS_HASH)
+    audit_chain_floor_seq: Mapped[int] = mapped_column(Integer, default=0)
+    audit_chain_floor_hash: Mapped[str] = mapped_column(String(80), default=GENESIS_HASH)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     api_keys: Mapped[list["ApiKey"]] = relationship(back_populates="tenant")
@@ -76,10 +99,31 @@ class ApiKey(Base):
     key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     prefix: Mapped[str] = mapped_column(String(12))
     role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False))
+    description: Mapped[str | None] = mapped_column(String(240), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rotated_from_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
 
     tenant: Mapped[Tenant] = relationship(back_populates="api_keys")
+
+
+class SigningKey(Base):
+    """Registry of certificate-signing keys (ed25519). Private key material lives
+    on disk / KMS and is never stored in the database or exposed via the API."""
+
+    __tablename__ = "signing_keys"
+
+    key_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    algorithm: Mapped[str] = mapped_column(String(20), default="ed25519")
+    public_pem: Mapped[str] = mapped_column(Text)
+    private_key_file: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    status: Mapped[KeyStatus] = mapped_column(Enum(KeyStatus, native_enum=False), default=KeyStatus.ACTIVE)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class Policy(Base):
@@ -92,6 +136,21 @@ class Policy(Base):
     #         "quarantine_outputs": true, "certify_trusted": true, "compromised_propagation": "all_history"}
     rules: Mapped[dict] = mapped_column(JSON, default=dict)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PolicyRevision(Base):
+    """Append-only history of policy edits (who changed what, when)."""
+
+    __tablename__ = "policy_revisions"
+    __table_args__ = (Index("ix_policy_revisions_policy_rev", "policy_id", "revision", unique=True),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    policy_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("policies.id"), index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    rules: Mapped[dict] = mapped_column(JSON, default=dict)
+    actor: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -126,11 +185,13 @@ class Baseline(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
     agent_ref: Mapped[str] = mapped_column(String(240), index=True)
     agent_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    environment: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
     mode: Mapped[FingerprintMode] = mapped_column(Enum(FingerprintMode, native_enum=False), default=FingerprintMode.SEQUENCE)
     # doc: {"steps": [{"seq":1,"kind":"model","target":"...","digest":"sha256:.."}],
     #       "allowed": {"tools": [...], "mcp": [...], "retrieval": [...], "model": [...]},
     #       "component_digests": {"mcp://crm": "sha256:..."},
-    #       "prompt_hashes": {"system": "sha256:..."}}
+    #       "prompt_hashes": {"system": "sha256:..."},
+    #       "allowed_destinations": ["api.internal.example"], "document_hashes": ["sha256:..."]}
     doc: Mapped[dict] = mapped_column(JSON, default=dict)
     policy_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("policies.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -141,6 +202,8 @@ class Execution(Base):
     __tablename__ = "executions"
     __table_args__ = (
         Index("ix_executions_tenant_external", "tenant_id", "external_id", unique=True),
+        Index("ix_executions_tenant_started", "tenant_id", "started_at"),
+        Index("ix_executions_tenant_agent_started", "tenant_id", "agent_ref", "started_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
@@ -149,9 +212,13 @@ class Execution(Base):
     baseline_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("baselines.id"), nullable=True)
     agent_ref: Mapped[str] = mapped_column(String(240), index=True)
     agent_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    environment: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    project: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    trace_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    parent_external_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     status: Mapped[ExecutionStatus] = mapped_column(Enum(ExecutionStatus, native_enum=False), default=ExecutionStatus.RUNNING)
     trust_state: Mapped[TrustState] = mapped_column(Enum(TrustState, native_enum=False), default=TrustState.UNKNOWN)
-    # steps: [{"seq":1,"kind":"model","target":"...","digest":"sha256:..","ts":"..."}]
+    # steps: [{"seq":1,"kind":"model","target":"...","digest":"sha256:..","ts":"...","meta":{}}]
     steps: Mapped[list] = mapped_column(JSON, default=list)
     fingerprint: Mapped[str | None] = mapped_column(String(80))  # sha256 over canonical steps
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -203,17 +270,26 @@ class Edge(Base):
 
 
 class RawEvent(Base):
-    """Append-only raw event log (source of truth for replay/audit)."""
+    """Append-only raw event log (source of truth for replay/audit), hash-chained per tenant."""
 
     __tablename__ = "raw_events"
+    __table_args__ = (
+        Index("ix_raw_events_tenant_event_id", "tenant_id", "event_id", unique=True),
+        Index("ix_raw_events_tenant_chain_seq", "tenant_id", "chain_seq"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
     execution_external_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    event_id: Mapped[str | None] = mapped_column(String(80), nullable=True)  # client idempotency key
     kind: Mapped[EventKind] = mapped_column(Enum(EventKind, native_enum=False))
     payload: Mapped[dict] = mapped_column(JSON)
     schema_version: Mapped[str] = mapped_column(String(16), default="1")
+    event_ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    chain_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    prev_hash: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    entry_hash: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 
 class IntegrityEvent(Base):
@@ -245,10 +321,39 @@ class TrustDecision(Base):
     state: Mapped[TrustState] = mapped_column(Enum(TrustState, native_enum=False))
     reason: Mapped[str] = mapped_column(Text)
     # evidence: {"integrity_event_ids": [...], "chain": [{"from":..,"to":..,"kind":..}, ...],
-    #            "policy": "...", "incident_id": "..."}
+    #            "policy": "...", "incident_id": "...", "detection_ids": [...]}
     evidence: Mapped[dict] = mapped_column(JSON, default=dict)
     decided_by: Mapped[str] = mapped_column(String(60), default="trust-engine")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Detection(Base):
+    """A runtime threat-detection finding. `basis` separates observed facts from
+    inferred risks; `confidence` is explicit and never a probability claim."""
+
+    __tablename__ = "detections"
+    __table_args__ = (
+        Index("ix_detections_tenant_fingerprint", "tenant_id", "fingerprint"),
+        Index("ix_detections_tenant_created", "tenant_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    execution_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("executions.id"), nullable=True, index=True)
+    rule_id: Mapped[str] = mapped_column(String(60), index=True)
+    rule_version: Mapped[str] = mapped_column(String(20))
+    category: Mapped[str] = mapped_column(String(60), index=True)
+    title: Mapped[str] = mapped_column(String(240))
+    description: Mapped[str] = mapped_column(Text, default="")
+    severity: Mapped[Severity] = mapped_column(Enum(Severity, native_enum=False))
+    confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    basis: Mapped[DetectionBasis] = mapped_column(Enum(DetectionBasis, native_enum=False))
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[DetectionStatus] = mapped_column(Enum(DetectionStatus, native_enum=False), default=DetectionStatus.OPEN)
+    fingerprint: Mapped[str] = mapped_column(String(80))
+    feedback: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class Certificate(Base):
@@ -297,8 +402,41 @@ class QuarantineAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Investigation(Base):
+    """An investigator-owned case tying detections, executions and notes together."""
+
+    __tablename__ = "investigations"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    title: Mapped[str] = mapped_column(String(240))
+    description: Mapped[str] = mapped_column(Text, default="")
+    severity: Mapped[Severity] = mapped_column(Enum(Severity, native_enum=False), default=Severity.MEDIUM)
+    status: Mapped[InvestigationStatus] = mapped_column(Enum(InvestigationStatus, native_enum=False), default=InvestigationStatus.OPEN)
+    root_component_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("components.id"), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(120), default="operator")
+    report: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class InvestigationNote(Base):
+    __tablename__ = "investigation_notes"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    investigation_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("investigations.id"), index=True)
+    author: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
+    __table_args__ = (
+        Index("ix_audit_log_tenant_chain_seq", "tenant_id", "chain_seq"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("tenants.id"), nullable=True, index=True)
@@ -307,6 +445,62 @@ class AuditLog(Base):
     object_kind: Mapped[str] = mapped_column(String(60))
     object_id: Mapped[str] = mapped_column(String(80))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    chain_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    prev_hash: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    entry_hash: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+
+class UsageDaily(Base):
+    """Per-tenant daily usage counters (billing-ready metering; no charging)."""
+
+    __tablename__ = "usage_daily"
+    __table_args__ = (Index("ix_usage_daily_tenant_day", "tenant_id", "day", unique=True),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    day: Mapped[str] = mapped_column(String(10))  # UTC YYYY-MM-DD
+    events_ingested: Mapped[int] = mapped_column(Integer, default=0)
+    executions_started: Mapped[int] = mapped_column(Integer, default=0)
+    outputs_produced: Mapped[int] = mapped_column(Integer, default=0)
+    detections_created: Mapped[int] = mapped_column(Integer, default=0)
+    certificates_issued: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class IngestJob(Base):
+    """Queued ingestion batch (async ingestion path, horizontally claimable)."""
+
+    __tablename__ = "ingest_jobs"
+    __table_args__ = (Index("ix_ingest_jobs_status_created", "status", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    status: Mapped[IngestJobStatus] = mapped_column(Enum(IngestJobStatus, native_enum=False), default=IngestJobStatus.QUEUED)
+    events: Mapped[list] = mapped_column(JSON, default=list)
+    actor: Mapped[str] = mapped_column(String(120), default="")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ErasureLog(Base):
+    """Authorised deletions (GDPR/DPDP erasure requests) of hash-chained rows.
+
+    Chain verification tolerates gaps only for sequence numbers recorded here."""
+
+    __tablename__ = "erasure_log"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    target_kind: Mapped[str] = mapped_column(String(40))
+    target_ref: Mapped[str] = mapped_column(String(120))
+    erased_event_seqs: Mapped[list] = mapped_column(JSON, default=list)
+    erased_counts: Mapped[dict] = mapped_column(JSON, default=dict)
+    actor: Mapped[str] = mapped_column(String(120), default="admin")
+    reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

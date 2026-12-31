@@ -1,16 +1,27 @@
-"""Event ingestion dispatcher: raw events -> graph -> deviations -> trust decisions.
+"""Event ingestion dispatcher: raw events (hash-chained) -> graph -> deviations
+-> detections -> trust decisions.
 
 One transaction per batch; a bad event fails the batch with a 422 naming the
-index (clients can resend; RawEvent is append-only for replay).
+index (clients can resend; RawEvent is append-only for replay). `on_error="continue"`
+gives per-event savepoint isolation instead. Events carrying an `event_id` are
+idempotent per tenant.
 """
 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.certs import service as cert_service
+from backend.app.collect.schemas import EventIn
+from backend.app.core.config import get_settings
+from backend.app.core.security import CONTENT_KEYS, hash_content_value, redact_strings
+from backend.app.core.usage import bump_usage
+from backend.app.detect import engine as detect_engine
+from backend.app.domain import models
 from backend.app.domain.enums import (
     EdgeKind,
     EventKind,
@@ -20,11 +31,7 @@ from backend.app.domain.enums import (
     Severity,
     TrustState,
 )
-from backend.app.certs import service as cert_service
-from backend.app.collect.schemas import EventIn
-from backend.app.core.config import get_settings
-from backend.app.core.security import CONTENT_KEYS, hash_content_value, redact_strings
-from backend.app.domain import models
+from backend.app.evidence import chain as chain_service
 from backend.app.graph import service as graph
 from backend.app.trust import engine as trust
 
@@ -55,44 +62,82 @@ def sanitize_payload(payload: dict, allow_content: bool) -> dict:
     return walk(out)
 
 
+def parse_event_ts(ts: str | None, skew_seconds: int) -> datetime | None:
+    """Validate a client-supplied ISO-8601 timestamp. Past timestamps are allowed
+    (offline buffered events); timestamps too far in the future are rejected."""
+    if not ts:
+        return None
+    try:
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        raise ValueError("invalid event timestamp (expected ISO-8601)")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    if dt > now + timedelta(seconds=max(0, skew_seconds)):
+        raise ValueError("event timestamp is too far in the future")
+    return dt
+
+
 def process_event(session: Session, tenant_id: uuid.UUID, event: EventIn,
-                  signing_key, key_id: str, tenant_name: str) -> dict:
+                  signing_key=None, key_id: str | None = None,
+                  tenant_name: str = "unknown") -> dict:
     """Apply one event; returns a small acknowledgement dict."""
-    payload = sanitize_payload(event.payload or {}, get_settings().allow_content)
+    settings = get_settings()
+    tenant = session.get(models.Tenant, tenant_id)
+    tenant_settings = (tenant.settings if tenant is not None else None) or {}
+    allow_content = tenant_settings.get("allow_content")
+    if allow_content is None:
+        allow_content = settings.allow_content
+
+    # idempotency: a repeated event_id is acknowledged without re-applying
+    if event.event_id:
+        existing = session.execute(
+            select(models.RawEvent.id).where(
+                models.RawEvent.tenant_id == tenant_id,
+                models.RawEvent.event_id == event.event_id,
+            )
+        ).first()
+        if existing is not None:
+            return {"deduplicated": True, "event_id": event.event_id, "kind": event.kind}
+
+    event_ts = parse_event_ts(event.ts, settings.event_timestamp_skew_seconds)
+    payload = sanitize_payload(event.payload or {}, allow_content)
     kind = EventKind(event.kind)
 
-    session.add(models.RawEvent(
-        tenant_id=tenant_id,
+    raw = chain_service.append_raw_event(
+        session, tenant_id,
+        kind=kind,
         execution_external_id=event.execution_external_id,
-        kind=kind, payload=payload,
-    ))
+        payload=payload,
+        event_id=event.event_id,
+        schema_version=event.schema_version or "1",
+        event_ts=event_ts,
+    )
 
     if kind == EventKind.EXECUTION_STARTED:
         result = _on_execution_started(session, tenant_id, event, payload)
-        session.flush()
-        return result
-    if kind in (EventKind.STEP_ENDED, EventKind.STEP_STARTED):
+    elif kind in (EventKind.STEP_ENDED, EventKind.STEP_STARTED):
         result = _on_step(session, tenant_id, event, payload, ended=(kind == EventKind.STEP_ENDED))
-        session.flush()
-        return result
-    if kind == EventKind.COMPONENT_OBSERVED:
+    elif kind == EventKind.COMPONENT_OBSERVED:
         result = _on_component_observed(session, tenant_id, event, payload)
-        session.flush()
-        return result
-    if kind == EventKind.OUTPUT_PRODUCED:
+    elif kind == EventKind.COMPONENT_DEPENDENCY:
+        result = _on_component_dependency(session, tenant_id, event, payload)
+    elif kind == EventKind.OUTPUT_PRODUCED:
         result = _on_output(session, tenant_id, event, payload)
-        session.flush()
-        return result
-    if kind == EventKind.PROMPT_PINNED:
+    elif kind == EventKind.PROMPT_PINNED:
         result = _on_prompt(session, tenant_id, event, payload)
-        session.flush()
-        return result
-    if kind == EventKind.EXECUTION_FINISHED:
-        result = _on_execution_finished(session, tenant_id, event, payload, signing_key, key_id, tenant_name)
-        session.flush()
-        return result
+    elif kind == EventKind.EXECUTION_FINISHED:
+        result = _on_execution_finished(session, tenant_id, event, payload,
+                                        signing_key, key_id, tenant_name)
+    else:  # pragma: no cover - guarded by schema
+        raise ValueError(f"unhandled event kind {kind}")
     session.flush()
-    raise ValueError(f"unhandled event kind {kind}")
+    result = dict(result)
+    result["chain_seq"] = raw.chain_seq
+    if event.event_id:
+        result["event_id"] = event.event_id
+    return result
 
 
 def _require_execution(session: Session, tenant_id: uuid.UUID, event: EventIn) -> models.Execution:
@@ -104,32 +149,58 @@ def _require_execution(session: Session, tenant_id: uuid.UUID, event: EventIn) -
     return ex
 
 
+def _select_baseline(session: Session, tenant_id: uuid.UUID, agent_ref: str,
+                     environment: str | None) -> models.Baseline | None:
+    candidates = session.execute(
+        select(models.Baseline).where(
+            models.Baseline.tenant_id == tenant_id,
+            models.Baseline.agent_ref == agent_ref,
+            models.Baseline.active.is_(True),
+        ).order_by(models.Baseline.created_at.desc())
+    ).scalars().all()
+    if environment:
+        for b in candidates:
+            if b.environment == environment:
+                return b
+        for b in candidates:
+            if b.environment is None:
+                return b
+        return None
+    for b in candidates:
+        if b.environment is None:
+            return b
+    return None
+
+
 def _on_execution_started(session: Session, tenant_id: uuid.UUID, event: EventIn, payload: dict) -> dict:
     external_id = event.execution_external_id or payload.get("run_id")
     if not external_id:
         raise ValueError("execution.started requires execution_external_id")
     agent_ref = payload.get("agent_ref", "unknown-agent")
     agent_version = payload.get("agent_version")
+    environment = payload.get("environment")
     existing = graph.get_execution_by_external(session, tenant_id, external_id)
     if existing is not None:
         return {"execution_id": str(existing.id), "deduplicated": True}
-    baseline = session.execute(
-        select(models.Baseline).where(
-            models.Baseline.tenant_id == tenant_id,
-            models.Baseline.agent_ref == agent_ref,
-            models.Baseline.active.is_(True),
-        ).order_by(models.Baseline.created_at.desc())
-    ).scalars().first()
+    baseline = _select_baseline(session, tenant_id, agent_ref, environment)
     ex = models.Execution(
         tenant_id=tenant_id,
         external_id=external_id,
         baseline_id=baseline.id if baseline else None,
         agent_ref=agent_ref,
         agent_version=agent_version,
+        environment=environment,
+        project=payload.get("project"),
+        trace_id=payload.get("trace_id"),
+        parent_external_id=payload.get("parent_execution_id") or payload.get("parent_run_id"),
         meta={"prompt_hashes": {}, "rerun_of": payload.get("rerun_of")},
     )
+    user_ref = payload.get("user_ref") or payload.get("user_id_hash") or payload.get("user")
+    if user_ref:
+        ex.meta = {**(ex.meta or {}), "user": str(user_ref)}
     session.add(ex)
     session.flush()
+    bump_usage(session, tenant_id, executions_started=1)
 
     # pre-register expected components (with expected digests) from the baseline
     if baseline is not None:
@@ -179,12 +250,48 @@ def _on_component_observed(session: Session, tenant_id: uuid.UUID, event: EventI
             dst_kind=NodeKind.COMPONENT, dst_id=comp.id,
             kind=EdgeKind.STEP, execution_id=ex.id,
         ))
-    return {"component_id": str(comp.id)}
+    deps = payload.get("depends_on") or (payload.get("meta") or {}).get("depends_on")
+    linked = 0
+    if isinstance(deps, list):
+        for dep in deps[:100]:
+            if isinstance(dep, dict) and (dep.get("name") or dep.get("target")):
+                target = graph.upsert_component(
+                    session, tenant_id,
+                    kind=dep.get("kind", "dependency"),
+                    name=dep.get("name") or dep.get("target"),
+                    version=dep.get("version"),
+                    digest_observed=dep.get("digest"),
+                )
+                graph.record_dependency(session, tenant_id, comp, target)
+                linked += 1
+    return {"component_id": str(comp.id), "dependencies_linked": linked}
+
+
+def _on_component_dependency(session: Session, tenant_id: uuid.UUID, event: EventIn, payload: dict) -> dict:
+    """Declared component-to-component dependency edge (e.g. tool -> package,
+    agent -> model). Creates the DEPENDS_ON edge used by blast-radius traversals."""
+    src = payload.get("source") or payload.get("from")
+    dst = payload.get("target") or payload.get("to") or payload.get("depends_on")
+    if not isinstance(src, dict) or not isinstance(dst, dict):
+        raise ValueError("component.dependency requires source and target objects")
+    if not (src.get("name") and dst.get("name")):
+        raise ValueError("component.dependency source/target require a name")
+    source = graph.upsert_component(
+        session, tenant_id, kind=src.get("kind", "agent"), name=src["name"],
+        version=src.get("version"), digest_observed=src.get("digest"), meta=src.get("meta"),
+    )
+    target = graph.upsert_component(
+        session, tenant_id, kind=dst.get("kind", "dependency"), name=dst["name"],
+        version=dst.get("version"), digest_observed=dst.get("digest"), meta=dst.get("meta"),
+    )
+    edge = graph.record_dependency(session, tenant_id, source, target, relation=payload.get("relation"))
+    return {"source_id": str(source.id), "target_id": str(target.id), "edge_id": str(edge.id)}
 
 
 def _on_output(session: Session, tenant_id: uuid.UUID, event: EventIn, payload: dict) -> dict:
     ex = _require_execution(session, tenant_id, event)
     out = graph.record_output(session, tenant_id, ex, payload)
+    bump_usage(session, tenant_id, outputs_produced=1)
     return {"output_id": str(out.id), "digest": out.digest}
 
 
@@ -202,8 +309,15 @@ def _on_prompt(session: Session, tenant_id: uuid.UUID, event: EventIn, payload: 
     return {"pinned": role}
 
 
+def _resolve_signer(session: Session, signing_key, key_id: str | None):
+    if signing_key is not None and key_id:
+        return signing_key, key_id
+    from backend.app.evidence import keys as key_service
+    return key_service.get_active_signer(session, get_settings())
+
+
 def _on_execution_finished(session: Session, tenant_id: uuid.UUID, event: EventIn, payload: dict,
-                           signing_key, key_id: str, tenant_name: str) -> dict:
+                           signing_key, key_id: str | None, tenant_name: str) -> dict:
     external_id = event.execution_external_id or payload.get("execution_external_id")
     if not external_id:
         raise ValueError("execution.finished requires execution_external_id (envelope or payload)")
@@ -237,15 +351,28 @@ def _on_execution_finished(session: Session, tenant_id: uuid.UUID, event: EventI
         session.flush()
         event_ids.append(ie.id)
 
+    # runtime threat detections (alert-only unless the tenant policy enforces them)
+    detections = detect_engine.run_detections(session, tenant_id, ex,
+                                              baseline.doc if baseline else None)
+    if detections:
+        bump_usage(session, tenant_id, detections_created=len(detections))
+    detection_summaries = [
+        {"id": str(d.id), "severity": d.severity.value, "confidence": d.confidence,
+         "rule_id": d.rule_id, "title": d.title}
+        for d in detections
+    ]
+
     def _issue_cert(target_execution: models.Execution, state: TrustState, reason: str, evidence: dict):
+        sk, kid = _resolve_signer(session, signing_key, key_id)
         return cert_service.issue_certificate(
             session, tenant_id, target_execution, state, reason, evidence,
-            signing_key=signing_key, key_id=key_id, tenant_name=tenant_name,
+            signing_key=sk, key_id=kid, tenant_name=tenant_name,
         )
 
     state = trust.decide_execution(
         session, tenant_id, ex, deviations, event_ids,
         policy_rules=policy.rules, baseline=baseline, cert_issuer=_issue_cert,
+        detections=detection_summaries,
     )
     cert_serial = None
     if state in (TrustState.TRUSTED, TrustState.RE_CERTIFIED):
@@ -257,4 +384,5 @@ def _on_execution_finished(session: Session, tenant_id: uuid.UUID, event: EventI
         ).scalars().first()
         cert_serial = cert.serial if cert else None
     return {"execution_id": str(ex.id), "trust_state": state.value,
-            "deviations": len(deviations), "certificate": cert_serial}
+            "deviations": len(deviations), "detections": len(detections),
+            "certificate": cert_serial}

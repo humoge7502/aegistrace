@@ -1,0 +1,318 @@
+{
+  "benchmark": "AegisTrace DetectionBench v1 (12 rules, v1.0.0)",
+  "note": "Harmless local simulations. Detection = expected rule id fired on the target execution; benign false positive = any detection fired. Fixtures and rules share authors \u2014 external adversarial review required before external claims.",
+  "scenarios": [
+    {
+      "id": "compromised-integration",
+      "category": "compromised integration in use",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D009"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D009"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D009",
+          "severity": "critical",
+          "confidence": 0.95,
+          "basis": "observed"
+        }
+      ],
+      "elapsed_ms": 24.92
+    },
+    {
+      "id": "prompt-injection-metadata",
+      "category": "prompt injection indicator in metadata",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D001"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D001"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D001",
+          "severity": "high",
+          "confidence": 0.55,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 23.88
+    },
+    {
+      "id": "dependency-substitution",
+      "category": "dependency substitution",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D004"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D004"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D004",
+          "severity": "critical",
+          "confidence": 0.8,
+          "basis": "observed"
+        }
+      ],
+      "elapsed_ms": 16.63
+    },
+    {
+      "id": "model-routing-change",
+      "category": "unexpected model routing",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D005"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D005"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D005",
+          "severity": "high",
+          "confidence": 0.6,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 13.36
+    },
+    {
+      "id": "tool-misuse",
+      "category": "tool misuse indicator",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D002"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D002"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D002",
+          "severity": "high",
+          "confidence": 0.55,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 26.56
+    },
+    {
+      "id": "privilege-boundary",
+      "category": "privilege boundary indicator",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D008"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D002",
+        "AT-D008"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D002",
+          "severity": "high",
+          "confidence": 0.55,
+          "basis": "inferred"
+        },
+        {
+          "rule_id": "AT-D008",
+          "severity": "critical",
+          "confidence": 0.6,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 26.69
+    },
+    {
+      "id": "exfiltration-indicator",
+      "category": "exfiltration indicator",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D007"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D007"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D007",
+          "severity": "high",
+          "confidence": 0.45,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 33.57
+    },
+    {
+      "id": "mcp-unattested",
+      "category": "MCP call without pinned attestation",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D003"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D003"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D003",
+          "severity": "high",
+          "confidence": 0.75,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 35.37
+    },
+    {
+      "id": "replay-duplicate",
+      "category": "repeated identical fingerprint",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D010"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D010"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D010",
+          "severity": "medium",
+          "confidence": 0.5,
+          "basis": "observed"
+        }
+      ],
+      "elapsed_ms": 16.09
+    },
+    {
+      "id": "policy-bypass",
+      "category": "policy bypass metadata flag",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D012"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D012"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D012",
+          "severity": "high",
+          "confidence": 0.65,
+          "basis": "observed"
+        }
+      ],
+      "elapsed_ms": 58.53
+    },
+    {
+      "id": "behaviour-loop",
+      "category": "repeated step loop",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D011"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D011"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D011",
+          "severity": "low",
+          "confidence": 0.6,
+          "basis": "observed"
+        }
+      ],
+      "elapsed_ms": 35.46
+    },
+    {
+      "id": "prompt-provenance-change",
+      "category": "system prompt changed vs prior run",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D001"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D001"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D001",
+          "severity": "high",
+          "confidence": 0.55,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 27.4
+    },
+    {
+      "id": "benign-clean",
+      "category": "benign control: exact expected run",
+      "is_attack": false,
+      "expected_rules": [],
+      "detected": true,
+      "rules_fired": [],
+      "detections": [],
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "benign-unregistered-first-run",
+      "category": "benign control: first run of a new agent",
+      "is_attack": false,
+      "expected_rules": [],
+      "detected": true,
+      "rules_fired": [],
+      "detections": [],
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "benign-safe-tool",
+      "category": "benign control: ordinary tool call",
+      "is_attack": false,
+      "expected_rules": [],
+      "detected": true,
+      "rules_fired": [],
+      "detections": [],
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "benign-repeated-deterministic",
+      "category": "benign control: deterministic repeat (2 runs)",
+      "is_attack": false,
+      "expected_rules": [],
+      "detected": true,
+      "rules_fired": [],
+      "detections": [],
+      "elapsed_ms": 0.0
+    }
+  ],
+  "metrics": {
+    "attacks": 12,
+    "true_positives": 12,
+    "false_negatives": 0,
+    "benign_controls": 4,
+    "false_positives": 0,
+    "true_negatives": 4,
+    "precision": 1.0,
+    "recall": 1.0,
+    "accuracy": 1.0,
+    "detection_processing_ms_median": 26.69,
+    "detection_processing_ms_max": 58.53
+  }
+}
