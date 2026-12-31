@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-31T14:45:29.042665+00:00",
+  "target": "http://127.0.0.1:8421",
+  "database_note": "default local SQLite configuration (WAL + 30s busy timeout); not a PostgreSQL benchmark",
+  "config": {
+    "workers": 8,
+    "batches_per_worker": 15,
+    "batch_size": 20
+  },
+  "requests": 120,
+  "events_accepted": 2400,
+  "errors": 0,
+  "error_samples": [],
+  "duration_seconds": 6.38,
+  "events_per_second": 376.3,
+  "requests_per_second": 18.8,
+  "latency_ms": {
+    "avg": 256.5,
+    "p50": 53.3,
+    "p95": 2122.8,
+    "p99": 3187.1,
+    "max": 4650.9
+  },
+  "chain_valid_after": true,
+  "raw_events_checked": 2400,
+  "audit_valid_after": true
+}

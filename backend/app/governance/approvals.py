@@ -37,6 +37,7 @@ ALLOWED_KINDS = {
     "signing_key.rotate",
     "policy.update",
     "retention.run",
+    "user.mfa_reset",
 }
 
 

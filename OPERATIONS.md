@@ -103,14 +103,27 @@ Back up the key directory separately from the database, restrict filesystem acce
   callback returns 402 otherwise). Discovery/JWKS are cached 5 minutes per instance.
   Verify first against your real IdP — only a local stub is covered by tests.
 - MFA: a signed-in user enables TOTP under Administration → My security (or via
-  `/auth/me/mfa/*`). Sign-ins then need a TOTP or one of the recovery codes. Lost device
-  with no recovery code: an admin password reset does **not** disable MFA — you must
-  re-enroll the user after clearing MFA (user must disable with password while signed in,
-  or re-create the user). Planned: admin reset-MFA endpoint.
+  `/auth/me/mfa/*`). Sign-ins then need a TOTP or one of the recovery codes (each code is
+  single-use). Lost device with no recovery code: an admin calls
+  `POST /api/v1/users/{id}/mfa-reset` (audited; approval-guarded when `require_approvals`)
+  which clears MFA, lifts lockout and revokes the user's sessions, after which they sign in
+  with their password and re-enroll. Sessions are also revoked if a password is reset, but
+  a password reset alone does not clear MFA.
 - Lockout: `AEGISTRACE_LOGIN_MAX_FAILURES` (8) failures → locked for
   `AEGISTRACE_LOGIN_LOCKOUT_MINUTES` (15). An admin password reset lifts the lockout.
 - Retention also deletes sessions expired >30 days ago and expired OIDC states; see
   `deleted_sessions_total` / `expired_oidc_states` in the retention run result.
+- External anchoring: capture signed chain-head checkpoints on a schedule and store them
+  outside the database (append-only/WORM bucket), e.g. cron:
+  `python scripts/anchor_checkpoints.py capture --api-url $URL --api-key $KEY --out /anchors/$TENANT.jsonl`.
+  Verify offline any time: `python scripts/anchor_checkpoints.py verify --file … \
+  --public-key operator.pem`. A later DB rewrite contradicts the anchored sequence.
+- Scheduled compliance reports: `python scripts/compliance_report.py --tenant local --days 30 \
+  --format markdown --out reports/compliance-$(date +%F).md` (offline DB) or `--api-url/--api-key`
+  (API mode, plan entitlement enforced).
+- Concurrency: chain appends serialise per tenant; SQLite runs WAL + 30 s busy timeout so
+  writers queue. A concurrent load probe is in `benchmarks/load_test.py` (see
+  `BENCHMARK_METHODOLOGY.md`); its multi-second p95 tail on SQLite is expected.
 
 ## 7. Upgrading
 

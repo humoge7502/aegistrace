@@ -136,7 +136,8 @@ const invH1 = (await page.locator("h1").textContent()) ?? "";
 check("investigation detail opens with title", invH1.includes(title), invH1);
 await page.fill('input[placeholder="add a note…"]', "note from browser e2e");
 await page.click('button:has-text("Add")');
-await page.locator("text=note from browser e2e").waitFor({ timeout: 15000 });
+// the note legitimately appears twice: in the Notes list and as a refreshed timeline event
+await page.locator("text=note from browser e2e").first().waitFor({ timeout: 15000 });
 check("note added and listed", true);
 
 check("no uncaught page errors", pageErrors.length === 0, pageErrors.join(" | "));

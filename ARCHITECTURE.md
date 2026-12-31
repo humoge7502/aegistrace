@@ -93,6 +93,7 @@ out (ingestion queue, standalone workers) or extracted later.
 | `trust/engine.py` | trust decisions, propagation, recovery, impact view |
 | `policy/engine.py` | default rules, effective rules, simulation |
 | `certs/service.py` | certificate build/issue/verify |
+| `evidence/checkpoint.py` | Signed chain-head checkpoints (in-toto + DSSE) for external anchoring |
 | `evidence/chain.py` | raw-event + audit hash chains, verification |
 | `evidence/keys.py` | signing-key registry lifecycle |
 | `evidence/bundle.py` | signed evidence-bundle export |

@@ -21,7 +21,7 @@ import hashlib
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from backend.app.core.crypto import canonical_json
@@ -70,10 +70,32 @@ def _audit_fields(row: models.AuditLog) -> dict:
 
 
 def _locked_tenant(session: Session, tenant_id: uuid.UUID) -> models.Tenant:
-    """Fetch the tenant row with a row lock where the dialect supports it.
-    SQLite serializes writers, so FOR UPDATE is a no-op there (still safe)."""
+    """Fetch the tenant row holding a write lock on it for the rest of the transaction.
+
+    A no-op UPDATE is issued *before* reading the row: on SQLite it forces the deferred
+    transaction to acquire the database write lock so concurrent appends serialize
+    (other writers wait per busy_timeout); on PostgreSQL the UPDATE takes the row lock,
+    just like SELECT ... FOR UPDATE. Without this, concurrent writers read the same
+    chain head and produce duplicate sequence numbers / broken prev_hash links
+    (reproduced by benchmarks/load_test.py under 8 concurrent clients).
+
+    `populate_existing=True` refreshes an instance already loaded in the session's
+    identity map (e.g. `session.get(Tenant, ...)` earlier in the request) so the head
+    read here is the committed value, not a stale cached one. Pending changes to the
+    tenant row (org settings, plan, retention floor) are flushed first: they must be
+    visible to (and not discarded by) the refresh, and on SQLite that flush itself
+    takes the write lock."""
+    session.flush()
+    session.execute(
+        update(models.Tenant)
+        .where(models.Tenant.id == tenant_id)
+        .values(event_chain_seq=models.Tenant.event_chain_seq)
+        .execution_options(synchronize_session=False)
+    )
     return session.execute(
-        select(models.Tenant).where(models.Tenant.id == tenant_id).with_for_update()
+        select(models.Tenant).where(models.Tenant.id == tenant_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one()
 
 

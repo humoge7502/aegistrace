@@ -26,6 +26,7 @@ from backend.app.core.passwords import (
 )
 from backend.app.domain import models
 from backend.app.domain.enums import Role, UserStatus
+from backend.app.governance import approvals as approval_service
 from backend.app.identity import service as identity
 
 router = APIRouter(prefix="/api/v1", tags=["identity"])
@@ -207,12 +208,16 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     mfa_method: str | None = None
     if user.totp_enabled:
         if body.totp_code:
-            if not totp.verify_totp(user.totp_secret, body.totp_code):
+            step = totp.verify_totp_step(user.totp_secret, body.totp_code)
+            replayed = (step is not None and user.totp_last_used_step is not None
+                        and step <= user.totp_last_used_step)
+            if step is None or replayed:
                 identity.record_login_failure(db, user, max_failures=settings.login_max_failures,
                                               lockout_minutes=settings.login_lockout_minutes)
                 db.commit()
                 raise HTTPException(status_code=401,
                                     detail="invalid email, password, or verification code")
+            user.totp_last_used_step = step
             mfa_method = "totp"
         elif body.recovery_code:
             if not identity.consume_recovery_code(user, body.recovery_code):
@@ -362,6 +367,7 @@ def mfa_activate(body: TotpCodeIn, db: Session = Depends(get_db), auth: dict = D
     if not totp.verify_totp(user.totp_secret, body.code):
         raise HTTPException(status_code=400, detail="invalid TOTP code")
     user.totp_enabled = True
+    user.totp_last_used_step = None
     codes = identity.generate_recovery_codes(user)
     audit_record(db, auth, "user.mfa_activate", "user", str(user.id), {})
     db.flush()
@@ -386,6 +392,25 @@ def mfa_disable(body: MfaDisableIn, db: Session = Depends(get_db), auth: dict = 
     audit_record(db, auth, "user.mfa_disable", "user", str(user.id), {})
     db.flush()
     return {"enabled": False}
+
+
+@router.post("/users/{ident}/mfa-reset", tags=["identity"])
+def admin_reset_mfa(ident: str, request: Request, approval_id: str | None = None,
+                    db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+    """Admin recovery for a lost MFA device: clears TOTP + recovery codes, unlocks the
+    account and revokes its sessions. Guarded by two-person approval when enabled."""
+    require_role(auth, minimum=Role.ADMIN)
+    tenant_id = tenant_uuid(auth)
+    user = _get_user(db, tenant_id, ident)
+    approval_service.guard(db, auth, request, "user.mfa_reset", {"user_id": str(user.id)},
+                           approval_id=approval_id, reason="admin MFA reset")
+    identity.clear_mfa(user)
+    identity.clear_login_failures(user)
+    revoked = identity.revoke_user_sessions(db, user.id)
+    audit_record(db, auth, "user.mfa_reset", "user", str(user.id),
+                 {"sessions_revoked": revoked})
+    db.flush()
+    return {**identity.user_dict(user), "sessions_revoked": revoked}
 
 
 @router.post("/auth/me/password", tags=["identity"])

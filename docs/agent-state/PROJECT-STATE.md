@@ -5,17 +5,18 @@ it after completing a meaningful task._
 
 ## Current phase
 
-**v0.5.0 — MFA (TOTP), account lockout, shared login limiter, identity retention cleanup, proxy DELETE fix — COMPLETE (verified locally).**
-Report: `docs/reports/V0.5-REPORT.md`. Previous: `docs/reports/V0.4-REPORT.md`,
-`docs/reports/V0.3-REPORT.md`, `docs/reports/V0.2-REPORT.md`, `docs/FINAL-REPORT.md`
-(v0.1.0). Inventory: `IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.5-REVIEW.md`.
-Release manifest (DSSE): `docs/releases/` (regenerated for 0.5.0).
+**v0.6.0 — chain-concurrency fix (critical), signed chain checkpoints, admin reset-MFA, TOTP replay guard, compliance CLI, concurrent load probe — COMPLETE (verified locally).**
+Report: `docs/reports/V0.6-REPORT.md`. Previous: `docs/reports/V0.5-REPORT.md`,
+`docs/reports/V0.4-REPORT.md`, `docs/reports/V0.3-REPORT.md`, `docs/FINAL-REPORT.md`
+(v0.1.0). Inventory: `IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.6-REVIEW.md`.
+Release manifest (DSSE): `docs/releases/` (regenerated for 0.6.0).
 
-Gates green on the build machine (2026-12-31): see `docs/reports/V0.5-REPORT.md` §3 —
-145 backend tests, migration gate (legacy v0.1 upgrade + zero drift, new revision
-`e2eeffe3ce5d`), ruff, bandit -ll, secret scan, SBOM 0.5.0, frontend lint 0 errors + build,
-Playwright E2E 34/34 (adds MFA enrollment + TOTP browser login, admin session revoke via
-proxy DELETE), restore drill, DSSE offline verification.
+Gates green on the build machine (2026-12-31): see `docs/reports/V0.6-REPORT.md` §4 —
+151 backend tests, migration gate (legacy v0.1 upgrade + zero drift, new revision
+`854c7eeb501f`), ruff, bandit -ll, secret scan, SBOM 0.6.0, frontend lint 0 errors + build,
+Playwright E2E 34/34 (last run at v0.5; no contract changes in v0.6), concurrent load probe
+(2,400 events, 0 errors, raw + audit chains valid, 376 ev/s on SQLite), restore drill,
+DSSE offline verification.
 
 ## Architecture snapshot (v0.3)
 
@@ -82,11 +83,13 @@ approval payload-hash binding, tenant plan semantics.
 - OPEN Q-8: RESOLVED in v0.4 — console users + sessions exist; approvals from session users bind to the user id.
 - OPEN Q-12 (v0.4): OIDC verified against a local stub IdP only; live IdP sandbox test pending.
 - OPEN Q-13 (v0.4): email namespace is global; JIT SSO users join the oldest tenant; no SAML/SCIM; login limiter per-instance unless RATE_LIMIT_BACKEND=db.
-- OPEN Q-14 (v0.5): TOTP secret stored plaintext in DB (no key wrapping); no TOTP replay cache in ±30s window; no admin reset-MFA endpoint; OIDC logins skip local TOTP.
+- OPEN Q-14 (v0.5): TOTP secret stored plaintext in DB (no key wrapping); OIDC logins skip local TOTP. (TOTP replay guard and admin reset-MFA landed in v0.6.)
+- OPEN Q-15 (v0.6): concurrent-ingest chain fix verified under load on SQLite only (PostgreSQL row-lock path reasoned, not load-tested); checkpoint anchors must be stored/scheduled by the operator (no built-in WORM shipping); reset-MFA console button not browser-E2E'd; chain appends serialise per tenant (latency tail under concurrency).
 
 ## Deferred work
 
-- WebAuthn/passkeys, TOTP secret encryption, admin reset-MFA, refresh-token rotation; SAML/SCIM; per-project RBAC; live IdP test.
+- WebAuthn/passkeys, TOTP secret encryption, refresh-token rotation; SAML/SCIM; per-project RBAC; live IdP test.
+- PostgreSQL runtime + load validation, restore drill on PostgreSQL; WORM/transparency-log shipping of checkpoints; scheduled-capture examples beyond cron.
 - KMS/HSM signer; Sigstore keyless; WORM external anchoring.
 - Host-level runtime agent (eBPF / TEE measured boot); per-event replay nonces.
 - OTel export; TypeScript SDK; scheduled compliance report delivery; container image

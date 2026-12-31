@@ -2,6 +2,61 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.6.0] — 2026-12-31
+
+### Fixed — critical: concurrent ingestion could corrupt the hash chains
+- A new concurrent load probe (`benchmarks/load_test.py`) showed that with 8 parallel
+  clients all requests succeeded (2,400 events) but chain verification failed afterwards:
+  writers read the same tenant chain head before any write lock was taken (SQLite ignores
+  `SELECT … FOR UPDATE` and pysqlite starts the transaction lazily), producing duplicate
+  `chain_seq` values and broken `prev_hash` links (raw head seq 300 for 2,400 events).
+- `evidence/chain.py::_locked_tenant` now flushes pending changes and issues a no-op
+  `UPDATE tenants …` **before** reading the head, acquiring the write lock/row lock on
+  SQLite and PostgreSQL, and refreshes the loaded tenant row (`populate_existing`).
+  Re-run: 2,400 events, 0 errors, **raw + audit chains valid** (376 ev/s, p50 53 ms,
+  p95 2.1 s — writers serialise on SQLite).
+- SQLite engine: `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=30000`, connect
+  `timeout=30` so concurrent writers queue instead of failing.
+- Regression test `test_concurrency.py` (6 threads × 4 batches, barrier-synchronised):
+  all sequence numbers unique and contiguous, both chains verify.
+- Docs update: the v0.5 first fix attempt refreshed the tenant row without flushing pending
+  edits, which discarded unflushed org/plan/retention changes (caught by 8 existing tests);
+  final version flushes before locking.
+
+### Added — evidence anchoring primitive
+- **Signed chain-head checkpoints**: `GET /api/v1/evidence/chain/checkpoint` returns an
+  in-toto Statement v1 (`…/attestations/chain-checkpoint/v1`, subject digest over the
+  tenant's raw/audit chain heads + floors) wrapped in a DSSE envelope signed by the active
+  signing key. `scripts/anchor_checkpoints.py capture` appends checkpoints to a JSONL anchor
+  file; `verify` checks signatures, statement shape, subject digest, tenant consistency and
+  non-decreasing chain sequences offline. Store anchors outside the DB (WORM/append-only)
+  so later rewrites of rows + chain head become detectable.
+- **Compliance report CLI** `scripts/compliance_report.py`: offline DB mode (`--tenant`,
+  `--database-url`) or API mode (`--api-url`, `--api-key`, entitlement enforced), JSON or
+  markdown, `--out FILE` — cron/scheduler friendly.
+
+### Added — MFA gap closures
+- **Admin reset-MFA** `POST /api/v1/users/{id}/mfa-reset`: clears TOTP + recovery codes,
+  lifts lockout and revokes sessions; audited `user.mfa_reset`; guarded by two-person
+  approval (`user.mfa_reset` kind) when `require_approvals` is enabled. Console Team table
+  gains a "reset MFA" button (shows the approval id when approval is required).
+- **TOTP replay prevention**: `users.totp_last_used_step` records the time-step of the last
+  accepted TOTP code; replaying the same code is rejected (a code from a later step is
+  accepted). `totp.verify_totp_step()` returns the matched step.
+- Alembic migration `854c7eeb501f` (`users.totp_last_used_step`); zero drift.
+
+### Added — load validation
+- `benchmarks/load_test.py` (async httpx) + `docs/benchmarks/load-results.json`:
+  8 workers × 15 batches × 20 events, 0 errors, chain valid after run;
+  `BENCHMARK_METHODOLOGY.md` documents the probe and the SQLite caveat.
+
+### Test results at 0.6.0
+- **151 backend tests pass** (145 + 6 new: checkpoints 3 incl. offline anchor verify and
+  compliance CLI, MFA 2 (replay, admin reset + approvals), concurrency 1).
+- Browser E2E **34/34** on a fresh seeded stack (fixed a strict-mode locator flake in the
+  test: the investigation note matches both the Notes list and the timeline event).
+- Load probe: 2,400 events, 0 errors, chains valid.
+
 ## [0.5.0] — 2026-12-31
 
 ### Added — MFA, lockout and identity hardening

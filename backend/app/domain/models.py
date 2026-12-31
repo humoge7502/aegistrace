@@ -534,6 +534,7 @@ class User(Base):
     # activation; recovery codes are stored as SHA-256 hashes with a used flag.
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    totp_last_used_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     recovery_codes: Mapped[list] = mapped_column(JSON, default=list)
     # per-account lockout after repeated failed sign-ins
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)

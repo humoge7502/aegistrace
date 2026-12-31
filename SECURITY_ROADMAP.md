@@ -24,12 +24,16 @@ Prioritised hardening work not yet implemented. Each item notes why it matters a
 
 6. **Signing via KMS/HSM**, and Sigstore keyless signing (OIDC-backed ephemeral certs,
    transparency log) behind a pluggable signer interface. (DSSE envelopes landed in v0.3.)
-7. **WORM / external anchoring.** Export periodic chain heads to append-only storage (S3
-   Object Lock, or a transparency log) so tampering with DB + tenant row is detectable.
+7. **WORM / external anchoring.** Signed chain-head checkpoints landed in v0.6
+   (`GET /api/v1/evidence/chain/checkpoint`, `scripts/anchor_checkpoints.py capture|verify`,
+   in-toto + DSSE, monotonic-sequence verification). Still open: built-in shipping to
+   WORM storage (S3 Object Lock) or a transparency log, and scheduled capture examples for
+   non-cron schedulers.
 8. ~~**SSO / OIDC + sessions**~~ **OIDC SSO + console users/sessions landed in v0.4**
    (auth code + PKCE, Enterprise `sso` entitlement, per-user audit identity for sessions).
-   TOTP MFA, per-account lockout and shared login limiting landed in v0.5. Still open:
-   SCIM lifecycle, SAML, WebAuthn/passkeys, refresh-token rotation, project-scoped RBAC.
+   TOTP MFA, per-account lockout and shared login limiting landed in v0.5; TOTP replay
+   prevention and admin reset-MFA in v0.6. Still open: SCIM lifecycle, SAML,
+   WebAuthn/passkeys, refresh-token rotation, project-scoped RBAC.
 9. ~~**Two-person approval for high-risk operations**~~ **Done in v0.3** (erasure, API-key
    revoke/rotate, signing-key rotate/revoke, policy updates, retention enforcement; payload
    hash-bound, single-use, audited; v0.4 binds requests to the requester's user id or API-key

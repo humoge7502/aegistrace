@@ -78,6 +78,15 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-143 | Console: My-security MFA panel + login TOTP prompt + proxy DELETE fix + Origin check | Frontend | AT-140 | done | AdminClient.tsx, LoginForm.tsx, lib/origin.ts, route.ts, e2e 34/34 |
 | AT-144 | Admin password reset lifts lockout | Identity | AT-141 | done | api/users.py reset_password, test_mfa.py |
 
+## v0.6.0 — chain concurrency fix, checkpoints, MFA gaps, load probe (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-150 | Fix concurrent chain corruption (tenant write lock before head read) + WAL pragmas | Evidence | — | done | evidence/chain.py, core/db.py, test_concurrency.py, load probe 2,400 events valid |
+| AT-151 | Signed chain-head checkpoints + anchor capture/verify script | Evidence | AT-150 | done | evidence/checkpoint.py, api/evidence.py, scripts/anchor_checkpoints.py, test_checkpoints.py |
+| AT-152 | Admin reset-MFA (approval-guarded) + TOTP replay prevention + console button | Identity | AT-140 | done | api/users.py, governance/approvals.py, migration 854c7eeb501f, test_mfa.py |
+| AT-153 | Compliance report CLI + concurrent load probe harness | Platform | AT-150 | done | scripts/compliance_report.py, benchmarks/load_test.py, docs/benchmarks/load-results.json |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -92,3 +101,4 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-12 (v0.4) OIDC real-IdP sandbox test pending (stub IdP covered).
 - Q-13 (v0.4) Global email namespace; JIT SSO into oldest tenant; login limiter per-instance; no SAML/SCIM/MFA.
 - Q-14 (v0.5) TOTP secret plaintext in DB; no replay cache in ±30s window; no admin reset-MFA endpoint; OIDC logins skip local TOTP.
+- Q-15 (v0.6) PostgreSQL concurrency not load-tested; checkpoint storage/scheduling operator-owned; reset-MFA button not browser-E2E'd.

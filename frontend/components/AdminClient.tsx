@@ -25,7 +25,8 @@ export type ApprovalRow = {
 };
 
 export type UserRow = {
-  id: string; email: string; name: string; role: string; auth_provider: string;
+  id: string; email: string; name: string; role: string;
+  mfa_enabled?: boolean; mfa_pending?: boolean; auth_provider: string;
   status: string; has_password: boolean; created_at: string | null; last_login_at: string | null;
 };
 
@@ -234,6 +235,24 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
       if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "password reset failed"); return; }
       setSessions((ss) => ss.filter((s) => s.user_id !== id));
       setUserNotice(`Password reset. Temporary password (shown once): ${body.initial_password} · sessions revoked: ${body.sessions_revoked}`);
+    } finally { setBusy(false); }
+  }
+
+  async function resetUserMfa(id: string) {
+    setBusy(true); setError(null); setUserNotice(null);
+    try {
+      const res = await fetch(`/api/backend/users/${id}/mfa-reset`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      const body = await res.json();
+      if (res.status === 202 && body.detail?.approval_id) {
+        setUserNotice(`MFA reset requires two-person approval. Approval id: ${body.detail.approval_id} — approve it under Pending approvals, then repeat the reset.`);
+        return;
+      }
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "MFA reset failed"); return; }
+      setUsers((us) => us.map((u) => (u.id === id ? body : u)));
+      setSessions((ss) => ss.filter((s) => s.user_id !== id));
+      setUserNotice("MFA reset for user; sessions revoked and lockout cleared.");
     } finally { setBusy(false); }
   }
 
@@ -582,6 +601,8 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
                       </td>
                       <td className="py-2 text-right">
                         <span className="flex justify-end gap-1.5">
+                          <button disabled={busy || !u.mfa_enabled} onClick={() => resetUserMfa(u.id)}
+                            className="rounded border border-hairline px-2 py-0.5 text-[10px] text-ink-dim hover:text-ink disabled:opacity-40">reset MFA</button>
                           <button disabled={busy} onClick={() => resetUserPassword(u.id)}
                             className="rounded border border-hairline px-2 py-0.5 text-[10px] text-ink-dim hover:text-ink disabled:opacity-40">reset password</button>
                           <button disabled={busy}

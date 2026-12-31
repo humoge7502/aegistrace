@@ -44,23 +44,33 @@ def totp_code(secret: str, at_time: float | None = None,
     return str(value).zfill(digits)
 
 
-def verify_totp(secret: str | None, code: str | None, at_time: float | None = None,
-                window: int = 1) -> bool:
-    """Verify a TOTP code within ±window steps. Malformed inputs return False."""
+def verify_totp_step(secret: str | None, code: str | None, at_time: float | None = None,
+                     window: int = 1) -> int | None:
+    """Verify a TOTP code within ±window steps; return the matched time-step counter.
+
+    Returns None for malformed or non-matching codes. Callers can store the returned
+    step to reject replays of the same code (`totp_last_used_step`)."""
     if not secret or not code:
-        return False
+        return None
     candidate = code.strip().replace(" ", "")
     if len(candidate) != DIGITS or not candidate.isdigit():
-        return False
+        return None
     base = time.time() if at_time is None else at_time
     try:
         for delta in range(-window, window + 1):
-            expected = totp_code(secret, at_time=base + delta * PERIOD_SECONDS)
+            step_time = base + delta * PERIOD_SECONDS
+            expected = totp_code(secret, at_time=step_time)
             if hmac.compare_digest(expected, candidate):
-                return True
+                return int(step_time // PERIOD_SECONDS)
     except (ValueError, TypeError, binascii.Error):
-        return False
-    return False
+        return None
+    return None
+
+
+def verify_totp(secret: str | None, code: str | None, at_time: float | None = None,
+                window: int = 1) -> bool:
+    """Verify a TOTP code within ±window steps. Malformed inputs return False."""
+    return verify_totp_step(secret, code, at_time=at_time, window=window) is not None
 
 
 def provisioning_uri(secret: str, account: str, issuer: str = ISSUER) -> str:

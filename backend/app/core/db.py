@@ -20,7 +20,8 @@ def make_engine(database_url: str | None = None) -> Engine:
     url = database_url or get_settings().database_url
     kwargs: dict = {"future": True}
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
+        # 30s busy timeout: concurrent writers queue instead of failing with "database is locked"
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
     engine = create_engine(url, **kwargs)
 
     if url.startswith("sqlite"):
@@ -29,6 +30,13 @@ def make_engine(database_url: str | None = None) -> Engine:
         def _fk_on(dbapi_conn, _record):  # pragma: no cover - driver hook
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            # WAL lets readers proceed during writes; busy_timeout makes writers wait instead of failing.
+            cursor.execute("PRAGMA busy_timeout=30000")
+            try:
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA synchronous=NORMAL")
+            except Exception:  # pragma: no cover - e.g. read-only or in-memory files
+                pass
             cursor.close()
 
     return engine

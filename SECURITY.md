@@ -43,9 +43,12 @@ denial-of-service by sheer bandwidth.
   iss/aud/exp/nbf/nonce checks; `/auth/oidc/config` exposes public metadata only.
   **MFA**: users can enable TOTP (RFC 6238, 6 digits, 30 s, ±1 step) with single-use
   recovery codes stored as SHA-256 hashes; password logins then require a TOTP or recovery
-  code. **Lockout**: `AEGISTRACE_LOGIN_MAX_FAILURES` (default 8) failed attempts lock the
+  code (each TOTP code is single-use — replays of the same time step are rejected).
+  **Lockout**: `AEGISTRACE_LOGIN_MAX_FAILURES` (default 8) failed attempts lock the
   account for `AEGISTRACE_LOGIN_LOCKOUT_MINUTES` (default 15); locked accounts get 423 only
-  after a correct password (no account-state oracle).
+  after a correct password (no account-state oracle). **Admin reset-MFA**
+  (`POST /api/v1/users/{id}/mfa-reset`) clears MFA, lockout and sessions; audited and
+  approval-guarded (`user.mfa_reset`) when two-person approval is enabled.
 - **AuthZ**: role sets enforced server-side (`admin/operator/agent/viewer`) plus tenant
   scoping on every query. Cross-tenant identifiers return 404.
 - **Isolation**: tenant-scoped uniqueness for external ids; every table carries `tenant_id`;
@@ -88,8 +91,11 @@ denial-of-service by sheer bandwidth.
 2. Digest pinning at baseline registration is trust-on-first-use unless your change process
    governs it (approvals, review, CI-generated baselines).
 3. Hash chains detect tampering by someone who can modify rows but not the tenant's chain
-   head; an attacker with arbitrary write access to both is outside the model. Database
-   backups/roles must enforce that separation for the guarantee to hold.
+   head; an attacker with arbitrary write access to both is outside the model. **Signed
+   chain-head checkpoints** (`GET /api/v1/evidence/chain/checkpoint`, stored outside the DB
+   via `scripts/anchor_checkpoints.py`) extend this: a later rewrite of rows *and* chain
+   head contradicts an anchored checkpoint. Storing anchors in WORM/append-only storage is
+   the operator's job — the platform produces and verifies the artefact only.
 4. The in-process rate limiter is per instance by default; for multi-instance deployments
    set `AEGISTRACE_RATE_LIMIT_BACKEND=db` (shared fixed-window counters) or front the API
    with a shared gateway limiter.
@@ -107,8 +113,11 @@ denial-of-service by sheer bandwidth.
    challenged for a local TOTP (the IdP owns federated MFA). The per-IP login limiter is
    in-process unless `AEGISTRACE_RATE_LIMIT_BACKEND=db`.
 11. TOTP secrets are stored in plaintext in the `users` table (recovery codes are hashed);
-    rely on database/volume encryption. There is no TOTP replay cache inside the ±1-step
-    window and no admin "reset MFA" endpoint (lost-device recovery needs account recovery).
+    rely on database/volume encryption. TOTP replay within the accepted window is rejected
+    via `totp_last_used_step`; admin reset-MFA exists (`user.mfa_reset`). Concurrent chain
+    appends serialise on the tenant row — verified under load on SQLite only; PostgreSQL
+    concurrency was not load-tested. The concurrent-ingest probe (2,400 events) found and
+    verified the fix for a chain-corruption race present before v0.6.
 10. Console users and roles are tenant-wide; there is no per-project/per-environment
     authorization scope, and user emails are globally unique across tenants.
 

@@ -243,3 +243,80 @@ def test_retention_cleans_expired_identity_artifacts(client, provisioned):
         assert states == []
     # live session still works
     assert client.get("/api/v1/auth/me", headers={"X-API-Key": live}).status_code == 200
+
+
+def test_totp_code_replay_is_rejected(client, provisioned):
+    _create_user(client, provisioned, email="replay@example.com", password="replay-strong-password")
+    password = "replay-strong-password"
+    token = _login(client, "replay@example.com", password).json()["session_token"]
+    hdr = {"X-API-Key": token}
+    secret = client.post("/api/v1/auth/me/mfa/enroll", headers=hdr).json()["secret"]
+    assert client.post("/api/v1/auth/me/mfa/activate", headers=hdr,
+                       json={"code": totp.totp_code(secret)}).status_code == 200
+
+    # unit: step-returning verifier
+    now = time.time()
+    step = now // 30
+    code_now = totp.totp_code(secret, at_time=now)
+    matched = totp.verify_totp_step(secret, code_now, at_time=now)
+    assert matched in (int(step), int(step) - 1, int(step) + 1)
+    assert totp.verify_totp_step(secret, _wrong_code(secret), at_time=now) is None
+    assert totp.verify_totp_step(secret, "abc", at_time=now) is None
+
+    # first use of a code succeeds; replaying the same code is rejected
+    r = _login(client, "replay@example.com", password, totp_code=code_now)
+    assert r.status_code == 200, r.text
+    r = _login(client, "replay@example.com", password, totp_code=code_now)
+    assert r.status_code == 401 and r.json()["detail"] == "invalid email, password, or verification code"
+
+    # a code from the next time step is accepted
+    next_code = totp.totp_code(secret, at_time=now + 30)
+    r = _login(client, "replay@example.com", password, totp_code=next_code)
+    assert r.status_code == 200, r.text
+    assert _login(client, "replay@example.com", password, totp_code=next_code).status_code == 401
+
+
+def test_admin_mfa_reset_clears_mfa_sessions_and_lockout(client, provisioned):
+    admin = _admin(provisioned)
+    user = _create_user(client, provisioned, email="resetme@example.com",
+                        password="resetme-strong-password")
+    password = "resetme-strong-password"
+    token = _login(client, "resetme@example.com", password).json()["session_token"]
+    hdr = {"X-API-Key": token}
+    secret = client.post("/api/v1/auth/me/mfa/enroll", headers=hdr).json()["secret"]
+    assert client.post("/api/v1/auth/me/mfa/activate", headers=hdr,
+                       json={"code": totp.totp_code(secret)}).status_code == 200
+
+    # with approvals off: admin reset clears MFA, unlocks and revokes sessions
+    r = client.post(f"/api/v1/users/{user['id']}/mfa-reset", headers=admin)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["mfa_enabled"] is False and body["mfa_pending"] is False
+    assert body["sessions_revoked"] >= 1
+    assert client.get("/api/v1/auth/me", headers=hdr).status_code == 401
+    assert _login(client, "resetme@example.com", password).status_code == 200  # no TOTP required now
+
+    audit = client.get("/api/v1/audit?limit=100", headers=admin).json()
+    assert any(a["action"] == "user.mfa_reset" for a in audit)
+
+    # with approvals on: reset is guarded (202 -> second admin decides -> single use)
+    assert client.put("/api/v1/org", headers=admin, json={"require_approvals": True}).status_code == 200
+    r2 = client.post("/api/v1/auth/keys", headers=admin, json={"name": "admin2", "role": "admin"})
+    admin2 = {"X-API-Key": r2.json()["key"]}
+    # re-enroll MFA for the target user (session from the password login above)
+    sess = {"X-API-Key": _login(client, "resetme@example.com", password).json()["session_token"]}
+    secret2 = client.post("/api/v1/auth/me/mfa/enroll", headers=sess).json()["secret"]
+    assert client.post("/api/v1/auth/me/mfa/activate", headers=sess,
+                       json={"code": totp.totp_code(secret2)}).status_code == 200
+    r = client.post(f"/api/v1/users/{user['id']}/mfa-reset", headers=admin)
+    assert r.status_code == 202, r.text
+    aid = r.json()["detail"]["approval_id"]
+    assert r.json()["detail"]["kind"] == "user.mfa_reset"
+    assert client.post(f"/api/v1/approvals/{aid}/decide", headers=admin2,
+                       json={"approve": True}).status_code == 200
+    r = client.post(f"/api/v1/users/{user['id']}/mfa-reset?approval_id={aid}", headers=admin)
+    assert r.status_code == 200, r.text
+    assert r.json()["mfa_enabled"] is False
+    # viewer cannot reset MFA
+    assert client.post(f"/api/v1/users/{user['id']}/mfa-reset",
+                       headers={"X-API-Key": provisioned["viewer_key"]}).status_code == 403

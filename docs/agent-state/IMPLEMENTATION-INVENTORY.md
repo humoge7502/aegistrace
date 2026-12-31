@@ -254,3 +254,34 @@ reports, container digests, Postgres drill, live AI provider eval, independent a
 
 **Counts after session:** 145 backend tests; migration `e2eeffe3ce5d` (zero drift);
 E2E 34/34; SBOM 0.5.0; release manifest regenerated (DSSE).
+
+
+### 2026-12-31 — v0.6 chain-concurrency fix, checkpoints, MFA gaps, load probe (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.6-REPORT.md`; self-review: `V0.6-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- **Concurrency fix (critical)**: `_locked_tenant` flushes pending changes, takes a tenant
+  write/row lock with a no-op UPDATE before reading the chain head, refreshes the row;
+  SQLite WAL + synchronous=NORMAL + busy_timeout 30 s + connect timeout 30 s. Load probe
+  re-run: 2,400 events, 0 errors, raw + audit chains valid (376 ev/s, p50 53 ms, p95 2.1 s).
+  Regression test `test_concurrency.py`.
+- **Signed chain-head checkpoints** (`evidence/checkpoint.py`,
+  `GET /api/v1/evidence/chain/checkpoint`) + `scripts/anchor_checkpoints.py capture|verify`
+  (DSSE/in-toto, subject digest, tenant consistency, monotonic sequences, exit codes).
+- **Admin reset-MFA** (`POST /api/v1/users/{id}/mfa-reset`, approval kind `user.mfa_reset`,
+  clears MFA/lockout/sessions, audited; console button) and **TOTP replay guard**
+  (`users.totp_last_used_step`, `verify_totp_step`; migration `854c7eeb501f`).
+- **Compliance report CLI** `scripts/compliance_report.py` (offline DB / API mode, JSON or
+  markdown, `--out`).
+- **Concurrent load probe** `benchmarks/load_test.py`, `docs/benchmarks/load-results.json`,
+  `BENCHMARK_METHODOLOGY.md` §5.
+
+Still **E/F (roadmap)**: PostgreSQL load test + restore drill, WORM/transparency-log
+shipping and scheduling examples for checkpoints; WebAuthn/passkeys, TOTP secret
+encryption, refresh tokens, SAML/SCIM, per-project RBAC, live IdP test, KMS/HSM, Sigstore
+keyless, TEE, OTel, TS SDK, scheduled reports (CLI exists), container digests, live AI
+provider eval, independent audit, customer validation.
+
+**Counts after session:** 151 backend tests; migration `854c7eeb501f` (zero drift);
+E2E 34/34; load probe 2,400 events chain valid; SBOM 0.6.0.

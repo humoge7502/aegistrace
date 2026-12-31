@@ -75,8 +75,8 @@ with `[REDACTED]`, and content keys are hashed unless content is explicitly allo
 - `oidc_states` holds short-lived (≤10 min) single-use state + nonce + PKCE verifier rows.
 - MFA: `users.totp_secret` stores the TOTP shared secret while enrollment is pending and
   after activation; `users.recovery_codes` stores SHA-256 hashes of single-use recovery
-  codes with a `used` flag (plaintext codes are shown once). `failed_login_count` and
-  `locked_until` support lockout.
+  codes with a `used` flag (plaintext codes are shown once). `failed_login_count`,
+  `locked_until` and `totp_last_used_step` support lockout and replay prevention.
 - Retention removes console sessions that expired more than 30 days ago and expired OIDC
   state rows; session rows otherwise persist for audit (token hashes only).
 - With OIDC configured, sign-in data (email, name, subject) is received from your IdP;

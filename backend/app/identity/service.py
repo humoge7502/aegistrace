@@ -183,6 +183,7 @@ def consume_recovery_code(user: models.User, code: str) -> bool:
 def clear_mfa(user: models.User) -> None:
     user.totp_secret = None
     user.totp_enabled = False
+    user.totp_last_used_step = None
     user.recovery_codes = []
 
 

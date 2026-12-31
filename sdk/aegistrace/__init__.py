@@ -35,4 +35,4 @@ __all__ = [
     "CollectorClient", "RunContext", "child_run", "current_run", "get_client", "init",
     "pin_prompt", "start_run", "step", "end_run", "trace",
 ]
-__version__ = "0.5.0"
+__version__ = "0.6.0"

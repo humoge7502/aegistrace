@@ -12,6 +12,7 @@ from backend.app.domain import models
 from backend.app.domain.enums import KeyStatus, Role
 from backend.app.evidence import bundle as bundle_service
 from backend.app.evidence import chain as chain_service
+from backend.app.evidence import checkpoint as checkpoint_service
 from backend.app.evidence import keys as key_service
 from backend.app.governance import approvals as approval_service
 
@@ -99,6 +100,22 @@ def execution_evidence(ident: str, db: Session = Depends(get_db), auth: dict = D
 def verify_chains(db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     require_role(auth, allowed=READ_ROLES)
     return chain_service.verify_all_chains(db, tenant_uuid(auth))
+
+
+@router.get("/evidence/chain/checkpoint", tags=["evidence"])
+def chain_checkpoint(request: Request, db: Session = Depends(get_db),
+                     auth: dict = Depends(get_auth)):
+    """Signed checkpoint of the tenant's current chain heads (DSSE envelope).
+
+    Capture periodically and store outside the database (WORM/append-only) so later
+    rewrites of rows *and* chain head become detectable during an audit."""
+    require_role(auth, allowed=READ_ROLES)
+    tenant_id = tenant_uuid(auth)
+    tenant = db.get(models.Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="tenant not found")
+    key, key_id = key_service.get_active_signer(db, request.app.state.settings)
+    return checkpoint_service.build_checkpoint(db, tenant, tenant.name, key, key_id)
 
 
 @router.get("/audit/verify", tags=["evidence"])

@@ -14,6 +14,16 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.6 (added on top of v0.5)
+
+| Area | Capability |
+|---|---|
+| **Chain concurrency fix** | Concurrent ingestion no longer corrupts the hash chains — found by a new load probe (2,400 events, 8 clients); tenant write lock before head read; SQLite WAL + busy timeout; regression test |
+| **External anchoring** | Signed chain-head checkpoints (`GET /api/v1/evidence/chain/checkpoint`, DSSE in-toto statement) + `scripts/anchor_checkpoints.py` capture/verify with monotonic sequence checks |
+| **MFA gaps closed** | Admin reset-MFA (approval-guarded, audited), TOTP replay prevention, console "reset MFA" button |
+| **Reporting ops** | `scripts/compliance_report.py` — cron-friendly compliance report (offline DB or API, JSON/markdown) |
+| **Load validation** | `benchmarks/load_test.py` + recorded results (`docs/benchmarks/load-results.json`): 2,400 events, 0 errors, chains valid, 376 ev/s on SQLite |
+
 ## What's in v0.5 (added on top of v0.4)
 
 | Area | Capability |
@@ -97,19 +107,21 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.5-REPORT.md` · `docs/reports/V0.4-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.6-REPORT.md` · `docs/reports/V0.5-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.5.0)
+## Honest status (v0.6.0)
 
-**Verified in this repository:** 145 tests passing, AttackBench 14/14 + DetectionBench 12/12
+**Verified in this repository:** 151 tests passing, AttackBench 14/14 + DetectionBench 12/12
 with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
 offline bundle/DSSE verification via CLI, SQLite backup/restore drill with chain
 verification, frontend build + live SSR smoke of all console pages, and a Playwright
 browser E2E (34 checks: API-key login, 13 pages, detection triage, investigation + note
 creation, console-user password login, session browsing, logout redirect, generic
 wrong-password error, MFA enrollment + TOTP prompt + code login, admin session revoke via
-proxy DELETE). Full v0.5 specifics: `docs/reports/V0.5-REPORT.md`; v0.4:
-`docs/reports/V0.4-REPORT.md`; v0.3: `docs/reports/V0.3-REPORT.md`.
+proxy DELETE). Concurrent load probe: 2,400 events, 0 errors, chains valid (SQLite; 376 ev/s, p50 53 ms,
+p95 2.1 s). Full v0.6 specifics: `docs/reports/V0.6-REPORT.md`; v0.5:
+`docs/reports/V0.5-REPORT.md`; v0.4: `docs/reports/V0.4-REPORT.md`; v0.3:
+`docs/reports/V0.3-REPORT.md`.
 
 **Not verified / not present:** OIDC against a real IdP (local stub only), live provider API
 calls (stub-verified only), Docker compose run (no daemon in build env), PostgreSQL load

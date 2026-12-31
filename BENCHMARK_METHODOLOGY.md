@@ -55,6 +55,36 @@ File: `benchmarks/perf_benchmark.py` → `docs/benchmarks/perf-results.json`.
   chaining, detection evaluation and prior-execution queries per finish. That trade-off is
   deliberate and measured here.
 
+## 5. Concurrent ingest probe
+
+`benchmarks/load_test.py` drives N async workers posting event batches (one execution per
+batch: started, step.ended×17, output.produced, finished for a 20-event batch) against a
+running backend, then calls `/api/v1/evidence/chain/verify`. It reports throughput, latency
+percentiles, error count and chain validity after the run. The API key must have ingest
+rights. Results from the recorded run are in `docs/benchmarks/load-results.json`.
+
+Recorded run (2026-12-31, local SQLite with WAL + 30 s busy timeout, 8 workers × 15 batches
+× 20 events):
+
+| metric | value |
+|---|---|
+| requests / events accepted / errors | 120 / 2,400 / 0 |
+| duration | 6.38 s |
+| throughput | 376 events/s |
+| latency p50 / p95 / p99 / max | 53 ms / 2.12 s / 3.19 s / 4.65 s |
+| raw chain valid after (rows checked) | true (2,400) |
+| audit chain valid after | true |
+
+**Reading the numbers:** SQLite serialises writers through a single database write lock, so
+concurrent requests queue (the long p95/p99 tail is lock queueing, and the aggregate
+throughput is close to the single-writer rate). This is a correctness/consistency probe for
+the default local configuration, **not** a PostgreSQL benchmark. It exposed a real
+concurrency defect before v0.6: with 8 parallel clients all 120 requests returned 200 but
+the chain verify failed (raw head seq 300 for 2,400 events — duplicate sequence numbers and
+broken `prev_hash` links) because writers read the chain head before acquiring a write lock.
+The fix (`_locked_tenant` flushes and takes the tenant write lock before reading) made the
+probe pass with chains valid; `backend/tests/test_concurrency.py` is the regression test.
+
 ## Threats to validity (apply to all three)
 
 1. **Fixture/detector co-authorship.** The same authors wrote scenarios and detectors; an
