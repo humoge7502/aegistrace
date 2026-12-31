@@ -127,6 +127,49 @@ the execution fingerprint. It does **not** prove a compromised client host told 
 
 ## 8. Semver and compatibility
 
-`aegistrace` follows semver (0.2.0). Event vocabulary is versioned (`schema_version`);
+`aegistrace` follows semver (0.7.0) together with the TypeScript SDK `@aegistrace/sdk`. Event vocabulary is versioned (`schema_version`);
 additive payload fields are backward compatible. Deprecated functions are kept for at least
 one minor release with a docstring note.
+
+
+## 9. TypeScript / Node SDK (`sdk-ts/`, `@aegistrace/sdk`)
+
+A zero-dependency ESM SDK (Node ≥ 18, built-in `fetch`/`node:crypto`) that emits the same
+schema-v2 event vocabulary as the Python SDK, for JS/TS agents (OpenAI Node, LangChain.js,
+Vercel AI SDK, MCP tools):
+
+```js
+import * as aegistrace from "@aegistrace/sdk";
+aegistrace.init({ endpoint: "http://127.0.0.1:8420", apiKey: "at_...", agentRef: "support-agent" });
+
+const answer = await aegistrace.withRun(async (ctx) => {
+  ctx.pinPrompt("system", systemPrompt);
+  const docs = await aegistrace.step(ctx, "retrieval", "kb://policies", async (s) => {
+    const found = await retrieve(question);
+    s.recordDocuments(found);
+    return found;
+  });
+  const reply = await aegistrace.step(ctx, "mcp", "mcp://crm", async () => callCrm());
+  ctx.recordOutput(reply);
+  return reply;
+});
+```
+
+Mapping: `withRun`/`startRun` → `execution.started`; `step()`/`recordStep` → `step.ended`
+(timed, `seq`, digest/meta, error type + hashed message); `recordDocuments` →
+`component.observed`; `declareDependency` → `component.dependency`; `recordOutput` →
+`output.produced`; `pinPrompt` → `prompt.pinned`; `finish`/`withRun` exit →
+`execution.finished`; `childRun` → nested execution sharing `trace_id` with
+`parent_execution_id`.
+
+Delivery: events buffer and post as one batch on `flush()`/`finish()`/`close()`;
+transport/429/5xx retry with exponential backoff; permanent 4xx drop with a warning;
+exhausted retries go to a JSONL `spoolPath` (drained next flush) or back to memory.
+`hashContent`/`canonicalJson`/`documentRefs` match the Python SDK for strings, integers,
+booleans, null and objects built from them (floats in hashed objects are discouraged —
+Python and JS format them differently). Raw content only with `captureContent: true`.
+
+Tests: `cd sdk-ts && node --test test/` (19 unit + env-gated live test; see
+`sdk-ts/README.md`). Examples under `sdk-ts/examples/` include a runnable quickstart and
+provider adapter patterns (OpenAI Node, LangChain.js, Vercel AI SDK — illustrative and
+not executed in CI because they need the provider packages).

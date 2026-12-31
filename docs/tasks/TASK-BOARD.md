@@ -87,6 +87,15 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-152 | Admin reset-MFA (approval-guarded) + TOTP replay prevention + console button | Identity | AT-140 | done | api/users.py, governance/approvals.py, migration 854c7eeb501f, test_mfa.py |
 | AT-153 | Compliance report CLI + concurrent load probe harness | Platform | AT-150 | done | scripts/compliance_report.py, benchmarks/load_test.py, docs/benchmarks/load-results.json |
 
+## v0.7.0 — TypeScript / Node SDK (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-160 | TS SDK core (redaction parity, collector, run/step/child/flush) + types | SDK | — | done | sdk-ts/{index.js,index.d.ts,src/*}, 19 unit tests |
+| AT-161 | TS SDK live integration test + CI job + live step in e2e job | SDK/CI | AT-160 | done | sdk-ts/test/live.test.mjs (20/20 local), .github/workflows/ci.yml |
+| AT-162 | Examples (quickstart runnable; OpenAI Node/LangChain.js/Vercel AI patterns) + docs | Docs | AT-160 | done | sdk-ts/examples/*, sdk-ts/README.md, SDK_GUIDE §9, INTEGRATIONS.md |
+| AT-163 | Console Integrations catalogue + version 0.7.0 bump | Frontend | AT-160 | done | frontend/lib/integrations.ts, versions |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -102,3 +111,4 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-13 (v0.4) Global email namespace; JIT SSO into oldest tenant; login limiter per-instance; no SAML/SCIM/MFA.
 - Q-14 (v0.5) TOTP secret plaintext in DB; no replay cache in ±30s window; no admin reset-MFA endpoint; OIDC logins skip local TOTP.
 - Q-15 (v0.6) PostgreSQL concurrency not load-tested; checkpoint storage/scheduling operator-owned; reset-MFA button not browser-E2E'd.
+- Q-16 (v0.7) TS provider examples are patterns only; no npm publish; index.d.ts not tsc-checked in CI; no TS auto-flush timer; Python SDK spool+requeue duplicate quirk remains.

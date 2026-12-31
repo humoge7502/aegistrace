@@ -285,3 +285,29 @@ provider eval, independent audit, customer validation.
 
 **Counts after session:** 151 backend tests; migration `854c7eeb501f` (zero drift);
 E2E 34/34; load probe 2,400 events chain valid; SBOM 0.6.0.
+
+
+### 2026-12-31 — v0.7 TypeScript/Node SDK (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.7-REPORT.md`; self-review: `V0.7-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- `sdk-ts/` (`@aegistrace/sdk` 0.7.0): zero-dependency ESM SDK mirroring Python event
+  vocabulary — withRun/startRun/step/childRun/trace/pinPrompt/recordStep/recordDocuments/
+  declareDependency/recordOutput/recordError/finish; CollectorClient batching, retries,
+  permanent-4xx drop, JSONL spool OR memory requeue (no duplicate send), bounded buffer,
+  sink mode; hash-by-default parity tested against Python vectors; `index.d.ts`.
+- 20 Node tests (19 unit + env-gated live integration) — live run ingested a `ts-sdk-live`
+  execution into a fresh backend (status completed, trust_state UNKNOWN absent baseline)
+  and verified chains; runnable quickstart + provider adapter patterns (OpenAI Node,
+  LangChain.js, Vercel AI SDK — illustrative, not executed).
+- CI: `sdk-ts` job + live TS step in e2e job; console Integrations catalogue entry;
+  SDK_GUIDE §9, INTEGRATIONS TS section, ARCHITECTURE SDK note.
+
+Still **E/F (roadmap)**: npm publish, tsc typecheck of declarations, TS auto-flush timer,
+provider-live smoke tests; plus prior roadmap (PostgreSQL load validation, WORM shipping,
+live IdP test, WebAuthn/passkeys, TOTP secret encryption, SAML/SCIM, OTel export, KMS/HSM,
+Sigstore keyless, TEE, independent audit, customer validation).
+
+**Counts after session:** 151 backend tests; 20 TS SDK tests; E2E 34/34; migration
+`854c7eeb501f` zero drift; SBOM 0.7.0; release manifest regenerated (DSSE).

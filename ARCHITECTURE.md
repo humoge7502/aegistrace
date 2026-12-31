@@ -74,6 +74,10 @@ out (ingestion queue, standalone workers) or extracted later.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
+SDKs (outside `backend/`): `sdk/aegistrace` (Python) and `sdk-ts/` (TypeScript/Node,
+zero dependencies, ESM) both emit the same schema-v2 event vocabulary; `aegistrace-verify`
+(offline bundle/DSSE verifier) lives in the Python SDK.
+
 ## 3. Modules (backend/app)
 
 | Module | Responsibility |

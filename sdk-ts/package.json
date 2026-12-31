@@ -1,0 +1,20 @@
+{
+  "name": "@aegistrace/sdk",
+  "version": "0.7.0",
+  "description": "AegisTrace TypeScript/Node SDK — hash-by-default execution evidence for AI agents (zero dependencies, ESM, Node >= 18)",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": ["index.js", "index.d.ts", "src", "README.md"],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=18" },
+  "license": "Apache-2.0"
+}

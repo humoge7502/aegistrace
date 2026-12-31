@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ) : null}
         <main className="p-4 sm:p-6 lg:p-8">{children}</main>
         <footer className="mono border-t border-hairline px-4 py-4 text-[10px] text-ink-faint sm:px-6 lg:px-8">
-          aegistrace console · v0.6.0 · unknown ≠ trusted
+          aegistrace console · v0.7.0 · unknown ≠ trusted
         </footer>
       </div>
     </div>

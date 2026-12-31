@@ -21,4 +21,5 @@ export const INTEGRATIONS: Integration[] = [
   { name: "MCP sessions", module: "aegistrace.integrations.mcp", records: "mcp step, tool args hash, server attestation", status: "stub-verified" },
   { name: "RAG / retrieval", module: "aegistrace.integrations.rag", records: "retrieval step with (id, hash) doc refs", status: "stub-verified" },
   { name: "Local tools", module: "aegistrace.integrations.tools", records: "tool step, args hash, optional digest", status: "stub-verified" },
+  { name: "TypeScript / Node SDK", module: "sdk-ts (@aegistrace/sdk) + examples for OpenAI Node, LangChain.js, Vercel AI", records: "schema v2 events: steps, prompt hashes, doc refs, output digests, child runs", status: "stub-verified" },
 ];

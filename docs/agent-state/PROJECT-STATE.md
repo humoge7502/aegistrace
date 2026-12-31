@@ -5,18 +5,19 @@ it after completing a meaningful task._
 
 ## Current phase
 
-**v0.6.0 — chain-concurrency fix (critical), signed chain checkpoints, admin reset-MFA, TOTP replay guard, compliance CLI, concurrent load probe — COMPLETE (verified locally).**
-Report: `docs/reports/V0.6-REPORT.md`. Previous: `docs/reports/V0.5-REPORT.md`,
-`docs/reports/V0.4-REPORT.md`, `docs/reports/V0.3-REPORT.md`, `docs/FINAL-REPORT.md`
-(v0.1.0). Inventory: `IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.6-REVIEW.md`.
-Release manifest (DSSE): `docs/releases/` (regenerated for 0.6.0).
+**v0.7.0 — TypeScript / Node SDK (`sdk-ts/`), TS live test + CI job — COMPLETE (verified locally).**
+Report: `docs/reports/V0.7-REPORT.md`. Previous: `docs/reports/V0.6-REPORT.md`,
+`docs/reports/V0.5-REPORT.md`, `docs/reports/V0.4-REPORT.md`, `docs/reports/V0.3-REPORT.md`,
+`docs/FINAL-REPORT.md` (v0.1.0). Inventory: `IMPLEMENTATION-INVENTORY.md`. Self-review:
+`V0.7-REVIEW.md`. Release manifest (DSSE): `docs/releases/` (regenerated for 0.7.0).
 
-Gates green on the build machine (2026-12-31): see `docs/reports/V0.6-REPORT.md` §4 —
-151 backend tests, migration gate (legacy v0.1 upgrade + zero drift, new revision
-`854c7eeb501f`), ruff, bandit -ll, secret scan, SBOM 0.6.0, frontend lint 0 errors + build,
-Playwright E2E 34/34 (last run at v0.5; no contract changes in v0.6), concurrent load probe
-(2,400 events, 0 errors, raw + audit chains valid, 376 ev/s on SQLite), restore drill,
-DSSE offline verification.
+Gates green on the build machine (2026-12-31): see `docs/reports/V0.7-REPORT.md` §3 —
+151 backend tests (unchanged; version bump), TypeScript SDK 20/20 Node tests (19 unit +
+live integration against a fresh backend: execution ingested + chains valid), migration
+gate zero drift, ruff, bandit -ll, secret scan, SBOM 0.7.0, frontend lint 0 errors + build,
+Playwright E2E 34/34, DSSE offline verification. v0.6 highlights (kept): chain-concurrency
+lock fix with load probe (2,400 events, chains valid, 376 ev/s on SQLite), signed
+chain-head checkpoints, admin reset-MFA, TOTP replay guard.
 
 ## Architecture snapshot (v0.3)
 
@@ -85,11 +86,13 @@ approval payload-hash binding, tenant plan semantics.
 - OPEN Q-13 (v0.4): email namespace is global; JIT SSO users join the oldest tenant; no SAML/SCIM; login limiter per-instance unless RATE_LIMIT_BACKEND=db.
 - OPEN Q-14 (v0.5): TOTP secret stored plaintext in DB (no key wrapping); OIDC logins skip local TOTP. (TOTP replay guard and admin reset-MFA landed in v0.6.)
 - OPEN Q-15 (v0.6): concurrent-ingest chain fix verified under load on SQLite only (PostgreSQL row-lock path reasoned, not load-tested); checkpoint anchors must be stored/scheduled by the operator (no built-in WORM shipping); reset-MFA console button not browser-E2E'd; chain appends serialise per tenant (latency tail under concurrency).
+- OPEN Q-16 (v0.7): TS SDK provider examples are patterns (not run against provider SDKs); no npm publish; index.d.ts is hand-written and not tsc-checked in CI; no timer auto-flush in TS SDK; Python SDK still spools+requeues duplicates on exhausted retries (masked by event_id idempotency).
 
 ## Deferred work
 
 - WebAuthn/passkeys, TOTP secret encryption, refresh-token rotation; SAML/SCIM; per-project RBAC; live IdP test.
 - PostgreSQL runtime + load validation, restore drill on PostgreSQL; WORM/transparency-log shipping of checkpoints; scheduled-capture examples beyond cron.
+- npm publish + tsc typecheck of `sdk-ts` declarations; TS SDK auto-flush timer; Python SDK spool dedup quirk.
 - KMS/HSM signer; Sigstore keyless; WORM external anchoring.
 - Host-level runtime agent (eBPF / TEE measured boot); per-event replay nonces.
 - OTel export; TypeScript SDK; scheduled compliance report delivery; container image

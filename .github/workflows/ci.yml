@@ -45,6 +45,19 @@ jobs:
             docs/sbom/aegistrace.cdx.json
             docs/benchmarks/*.json
 
+  sdk-ts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: TypeScript SDK unit tests
+        run: node --test test/
+
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
@@ -86,6 +99,12 @@ jobs:
           python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8420 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8420/healthz && break; sleep 1; done
           AEGISTRACE_DEMO_EXTERNAL=1 python demo/killer_demo.py
+      - name: TypeScript SDK live test
+        working-directory: sdk-ts
+        env:
+          AEGISTRACE_TS_LIVE_URL: http://127.0.0.1:8420
+          AEGISTRACE_TS_LIVE_KEY: ${{ env.AEGISTRACE_BOOTSTRAP_KEY }}
+        run: node --test test/live.test.mjs
       - name: Install + build + start console
         working-directory: frontend
         env:

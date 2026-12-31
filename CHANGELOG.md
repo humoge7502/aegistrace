@@ -2,6 +2,41 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.7.0] — 2026-12-31
+
+### Added — TypeScript / Node SDK (`sdk-ts/`, `@aegistrace/sdk`)
+- **Zero-dependency ESM SDK** (Node ≥ 18, built-in `fetch`/`node:crypto`) mirroring the
+  Python SDK's event vocabulary and collector semantics: `init`, `withRun` / `startRun`,
+  `step` (timed, records `duration_ms`, document refs, error type + hashed message),
+  `recordStep`, `recordDocuments`, `declareDependency`, `recordOutput`, `pinPrompt`,
+  `recordError`, `finish`, `childRun` (agent-to-agent parent linkage + shared trace),
+  `trace` wrapper, `currentRun`.
+- **CollectorClient**: buffered batches (`POST /api/v1/events/batch`, `X-API-Key`),
+  retries with exponential backoff on transport/429/5xx, permanent 4xx dropped with a
+  warning (no retry, no spool poisoning), JSONL spool + in-memory requeue on exhausted
+  retries (`pending()` reports buffer + spool), bounded buffer, sink mode for tests.
+- **Hash-by-default parity** (ADR-005): `canonicalJson`, `hashContent`, `documentRefs`
+  match the Python SDK digests for strings/integers/booleans/null/objects (unit-tested
+  against Python-computed vectors); raw content only with `captureContent: true`; error
+  messages hashed, never sent.
+- **Types**: hand-written `index.d.ts` for the full public API.
+- **Tests** (`node --test`): 19 unit tests (redaction parity, transport retry/permanent
+  4xx/spool recovery/sink/bounded buffer, run/step/child/error/sampling/capture semantics)
+  plus a **live integration test** (env-gated) that ingests an execution into a running
+  backend and asserts chains verify. Verified locally: 20/20 including live.
+- **Examples**: runnable `examples/quickstart.mjs` (embedded sink) and adapter patterns
+  for OpenAI Node, LangChain.js and the Vercel AI SDK (illustrative; need provider
+  packages, not executed in CI).
+- CI: new `sdk-ts` job (`node --test test/`) and a live TS SDK step in the e2e job.
+- Console Integrations page lists the TypeScript/Node SDK; `SDK_GUIDE.md`,
+  `INTEGRATIONS.md`, `sdk-ts/README.md` document usage and honest gaps.
+
+### Test results at 0.7.0
+- Backend suite unchanged at **151 passed** (no backend code changes; version bump).
+- TypeScript SDK: **20/20** (19 unit + live test against a fresh backend; execution
+  recorded as completed with trust_state UNKNOWN absent a baseline — by design).
+- Playwright E2E **34/34** re-run on the v0.7 tree (rebuilt console with the new Integrations catalogue entry).
+
 ## [0.6.0] — 2026-12-31
 
 ### Fixed — critical: concurrent ingestion could corrupt the hash chains

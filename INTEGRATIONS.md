@@ -72,9 +72,28 @@ Register a matching baseline so expected-vs-observed comparisons work:
 - `allowed_destinations` (optional) constrains outbound tool/MCP calls whose metadata
   reports a `destination`/`recipient`/`url` — used by the exfiltration-indicator rule.
 
+## TypeScript / Node SDK (`sdk-ts/`)
+
+`@aegistrace/sdk` ships in-repo (zero dependencies, ESM, Node ≥ 18) and mirrors the
+Python SDK's event vocabulary. Instrument a JS/TS agent with `withRun` + `step` (or
+the `trace` wrapper) and it is verified by the same backend. `sdk-ts/test/` has 19 unit
+tests plus a live integration test run against a real backend (20/20 locally at
+v0.7.0); a live step is wired into the `e2e` CI job.
+
+Pattern examples in `sdk-ts/examples/` (not executed in tests — they need the provider
+packages):
+- `openai-node.mjs` — wraps `client.chat.completions.create` in a `model` step with a
+  pinned system prompt and hashed output.
+- `langchain-js.mjs` — a LangChain.js `CallbackHandler` subclass mapping chain/tool
+  events to steps (attach per invocation).
+- `vercel-ai.mjs` — wraps `generateText` in a traced `model` step.
+- `quickstart.mjs` — runnable with the embedded sink (no server needed).
+
 ## What is NOT integrated (honest gaps)
 
 - No live provider smoke tests have been executed in this repo (no credentials).
+- The TypeScript SDK's provider examples are patterns only (not run against provider
+  SDKs); the TS SDK core itself is verified against a live local backend.
 - OpenAI Realtime / Assistants API, Bedrock `converse_stream` full event stream, and
   LangGraph state-level tracing are not instrumented; wrap the underlying client or use
   explicit `aegistrace.step(...)` calls.
