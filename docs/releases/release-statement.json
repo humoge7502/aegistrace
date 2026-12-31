@@ -1,0 +1,40 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "aegistrace@0.3.0",
+      "digest": {
+        "sha256": "91e6de0cf8dc1d4de42852b7f4765d83fb3c7902b9a29b0b5d65aba6b1784778"
+      }
+    }
+  ],
+  "predicateType": "https://aegistrace.dev/attestations/release-manifest/v1",
+  "predicate": {
+    "version": "0.3.0",
+    "commit": "9bdf926613ff793a1cfae1021ec78d14c732c27d",
+    "manifest_sha256": "sha256:91e6de0cf8dc1d4de42852b7f4765d83fb3c7902b9a29b0b5d65aba6b1784778",
+    "artefacts": [
+      {
+        "name": "docs/sbom/aegistrace.cdx.json",
+        "sha256": "sha256:53db53173090207236461a4cdc59af9142a42b9ec1d1c3b3f6bc7c47b1c3672d",
+        "bytes": 13769
+      },
+      {
+        "name": "docs/benchmarks/attackbench-results.json",
+        "sha256": "sha256:3fee02b83f6f2116a1953a969013401198ee1137d4332fb6d646a8c65b364136",
+        "bytes": 9857
+      },
+      {
+        "name": "docs/benchmarks/detection-bench-results.json",
+        "sha256": "sha256:8869cd854acd8384ea86f940fb6e87bf10080093f4b4d5a212c82498f4fcb66e",
+        "bytes": 7558
+      },
+      {
+        "name": "docs/benchmarks/perf-results.json",
+        "sha256": "sha256:c9d7eb604b6937b51f035a1ff3647b4cc9e1e32b0c7da32f57634f78fc32330f",
+        "bytes": 840
+      }
+    ],
+    "generated_at": "2026-12-31T12:00:42.016142+00:00"
+  }
+}
