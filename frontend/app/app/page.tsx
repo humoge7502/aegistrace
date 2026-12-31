@@ -14,6 +14,11 @@ type Overview = {
     id: string; kind: string; severity: string; title: string;
     created_at: string; execution_id: string | null;
   }[];
+  open_detections?: number;
+  recent_detections?: {
+    id: string; rule_id: string; category: string; title: string;
+    severity: string; confidence: number; basis: string; status: string; created_at: string;
+  }[];
 };
 
 const STATE_ORDER = ["TRUSTED", "RE-CERTIFIED", "DEGRADED", "UNKNOWN", "QUARANTINED", "UNTRUSTED", "COMPROMISED"];
@@ -40,10 +45,10 @@ export default async function OverviewPage() {
         <StatTile label="Components" value={data.components_total} />
         <StatTile label="Open incidents" value={data.open_incidents.length} state="COMPROMISED" />
         <StatTile
-          label="Untrusted outputs"
-          value={(data.executions_by_trust_state["UNTRUSTED"] ?? 0)}
+          label="Open detections"
+          value={data.open_detections ?? 0}
           state="UNTRUSTED"
-          hint="executions"
+          hint="runtime threat findings"
         />
       </div>
 
@@ -123,6 +128,22 @@ export default async function OverviewPage() {
           )}
         </Card>
       </div>
+
+      {data.recent_detections && data.recent_detections.length > 0 ? (
+        <Card title="Recent detections" action={<Link className="text-xs text-accent" href="/app/security">security centre →</Link>}>
+          <ul className="space-y-2">
+            {data.recent_detections.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-surface-2 px-3 py-2">
+                <SeverityBadge severity={d.severity} />
+                <span className="mono text-[10px] text-accent">{d.rule_id}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{d.title}</span>
+                <span className="mono text-[10px] text-ink-faint">{d.basis} · {d.confidence.toFixed(2)}</span>
+                <span className="text-[10px] text-ink-faint">{fmtDate(d.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
     </div>
   );
 }

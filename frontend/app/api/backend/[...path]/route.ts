@@ -7,6 +7,8 @@ import { BACKEND_URL, KEY_COOKIE } from "@/lib/api";
 const ALLOWED_ROOTS = new Set([
   "components", "certificates", "incidents", "policies",
   "auth", "baselines", "executions",
+  "detections", "security", "investigations", "keys", "org", "usage",
+  "evidence", "graph", "impact", "ingest", "audit", "admin",
 ]);
 
 async function proxy(req: Request, segments: string[], search: string) {

@@ -59,24 +59,22 @@ def wait_ready(client: httpx.Client) -> None:
 
 
 def main() -> None:
-    tmp = tempfile.mkdtemp(prefix="aegistrace-demo-")
-    os.environ["AEGISTRACE_DATABASE_URL"] = f"sqlite:///{tmp.replace(chr(92), '/')}/demo.db"
-    os.environ["AEGISTRACE_SIGNING_KEY_PATH"] = f"{tmp.replace(chr(92), '/')}/signing.pem"
-    os.environ["AEGISTRACE_BOOTSTRAP_KEY"] = "at_demo_bootstrap_key_do_not_use_in_prod"
-    from backend.app.core.config import get_settings
-    get_settings.cache_clear()
-
     external = os.environ.get("AEGISTRACE_DEMO_EXTERNAL") == "1"
-    admin_key = os.environ.get("AEGISTRACE_BOOTSTRAP_KEY")
     server = None
     if external:
+        admin_key = os.environ.get("AEGISTRACE_BOOTSTRAP_KEY")
         if not admin_key:
             raise SystemExit("AEGISTRACE_DEMO_EXTERNAL=1 requires AEGISTRACE_BOOTSTRAP_KEY to be set")
         print(f"using externally started server at {BASE}")
     else:
+        tmp = tempfile.mkdtemp(prefix="aegistrace-demo-")
+        os.environ["AEGISTRACE_DATABASE_URL"] = f"sqlite:///{tmp.replace(chr(92), '/')}/demo.db"
+        os.environ["AEGISTRACE_SIGNING_KEY_PATH"] = f"{tmp.replace(chr(92), '/')}/signing.pem"
         import secrets
         admin_key = "at_demo_" + secrets.token_hex(16)
         os.environ["AEGISTRACE_BOOTSTRAP_KEY"] = admin_key  # shown once below
+        from backend.app.core.config import get_settings
+        get_settings.cache_clear()
         from backend.app.main import create_app
         app = create_app()
         config = uvicorn.Config(app, host=HOST, port=PORT, log_level="warning")
@@ -86,8 +84,10 @@ def main() -> None:
     with httpx.Client(timeout=10) as c:
         wait_ready(c)
         print(f"demo admin key (this run only): {admin_key}")
-        agent_key = c.post(f"{BASE}/api/v1/auth/keys", headers={"X-API-Key": admin_key},
-                           json={"name": "demo-agent", "role": "agent"}).json()["key"]
+        r = c.post(f"{BASE}/api/v1/auth/keys", headers={"X-API-Key": admin_key},
+                   json={"name": "demo-agent", "role": "agent"})
+        assert r.status_code == 200, f"demo agent key creation failed: {r.status_code} {r.text}"
+        agent_key = r.json()["key"]
 
         # --- baseline: the EXPECTED execution contract -----------------------
         r = c.post(f"{BASE}/api/v1/baselines", headers={"X-API-Key": admin_key}, json={

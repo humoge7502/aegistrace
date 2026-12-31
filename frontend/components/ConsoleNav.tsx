@@ -11,10 +11,14 @@ const NAV = [
   { href: "/app", label: "Overview", glyph: "◈" },
   { href: "/app/executions", label: "Executions", glyph: "≣" },
   { href: "/app/components", label: "Components", glyph: "⬡" },
+  { href: "/app/security", label: "Security Centre", glyph: "◉" },
+  { href: "/app/investigations", label: "Investigations", glyph: "⌕" },
+  { href: "/app/policies", label: "Policies", glyph: "§" },
+  { href: "/app/evidence", label: "Evidence", glyph: "✓" },
+  { href: "/app/certificates", label: "Certificates", glyph: "▣" },
   { href: "/app/incidents", label: "Incidents", glyph: "▲" },
-  { href: "/app/certificates", label: "Certificates", glyph: "✓" },
   { href: "/app/attackbench", label: "AttackBench", glyph: "◎" },
-  { href: "/app/settings", label: "Settings", glyph: "⚙" },
+  { href: "/app/admin", label: "Administration", glyph: "⚙" },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -51,7 +55,7 @@ export function ConsoleSidebar({ role }: { role: string | null }) {
         <AegisMark size={22} />
         <span className="display tracking-tight">AegisTrace</span>
       </Link>
-      <nav aria-label="Console" className="flex-1 space-y-0.5 p-2">
+      <nav aria-label="Console" className="flex-1 space-y-0.5 overflow-y-auto p-2">
         {NAV.map((item) => {
           const active = isActive(pathname, item.href);
           return (
