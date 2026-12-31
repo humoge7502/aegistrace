@@ -41,6 +41,7 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-109 | Examples (6 runnable) + test | DX | AT-105 | done | examples/, test_examples.py |
 | AT-110 | 22 root docs + compliance/business packs + Makefile + .env.example | Docs | all | done | root *.md, docs/compliance, docs/business |
 | AT-111 | Final report + self-review + state updates | Docs | AT-110 | done | docs/reports/V0.2-REPORT.md, V0.2-REVIEW.md |
+| AT-112 | Playwright browser E2E (login, 11 pages, detection triage, investigation+note) + CI job | QA | AT-106 | done (17/17 local; CI job added) | frontend/tests/e2e.mjs, ci.yml e2e job |
 
 ## Open questions / blockers
 

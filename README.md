@@ -72,7 +72,9 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 
 **Verified in this repository:** 104 tests passing, AttackBench 14/14 + DetectionBench 12/12
 with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
-offline bundle verification via CLI, frontend build + live SSR smoke of all console pages.
+offline bundle verification via CLI, frontend build + live SSR smoke of all console pages,
+and a Playwright browser E2E (17 checks: login, 11 pages, detection triage, investigation +
+note creation through the UI).
 
 **Not verified / not present:** live provider API calls (stub-verified only), Docker compose
 run (no daemon in build env), PostgreSQL load tests, independent penetration test or

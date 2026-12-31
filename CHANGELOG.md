@@ -79,7 +79,9 @@ All notable changes to AegisTrace. Format based on Keep a Changelog; versioning 
 - Database migration `d813ad131de1` (new tables/columns, legacy-row defaults); CI gate
   `scripts/check_migrations.py`.
 - CI: migration gate, DetectionBench, bandit (medium+), secret scan, SBOM artifact,
-  informational `pip-audit` job.
+  informational `pip-audit` job, Playwright E2E job (login → 11 pages → detection triage →
+  investigation + note via UI).
+- Browser E2E test `frontend/tests/e2e.mjs` (`npm run e2e`); verified locally 17/17.
 - `docs/` restructured: 22 root documents + compliance/business packs; `Makefile`, `.env.example`.
 
 ### Test / benchmark results at release

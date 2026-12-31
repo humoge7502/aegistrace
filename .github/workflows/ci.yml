@@ -60,6 +60,50 @@ jobs:
         continue-on-error: true
         run: pip-audit --desc
 
+  e2e:
+    runs-on: ubuntu-latest
+    env:
+      AEGISTRACE_BOOTSTRAP_KEY: at_e2e_ci_key
+      AEGISTRACE_DATABASE_URL: sqlite:///./e2e.db
+      AEGISTRACE_SIGNING_KEY_PATH: ./e2e-data/e2e-key.pem
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend + sdk
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./backend -e ./sdk pytest
+      - name: Start API + seed demo data
+        run: |
+          mkdir -p e2e-data
+          python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8420 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8420/healthz && break; sleep 1; done
+          AEGISTRACE_DEMO_EXTERNAL=1 python demo/killer_demo.py
+      - name: Install + build + start console
+        working-directory: frontend
+        env:
+          AEGISTRACE_API_URL: http://127.0.0.1:8420
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run build
+          npm start &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/login && break; sleep 1; done
+      - name: Install browser + run E2E
+        working-directory: frontend
+        env:
+          AEGISTRACE_KEY: ${{ env.AEGISTRACE_BOOTSTRAP_KEY }}
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

@@ -24,6 +24,8 @@ make migrate-check   # upgrade v0.1→head, fresh head, zero schema drift
 make bench           # AttackBench, DetectionBench, baseline comparison, perf harness
 python scripts/secret_scan.py
 cd frontend && npm run lint && npm run build
+# optional but expected for console changes (needs API + console running):
+#   AEGISTRACE_KEY=<admin key> npm run e2e
 ```
 
 CI runs the same gates (`.github/workflows/ci.yml`), plus an informational `pip-audit` job.
