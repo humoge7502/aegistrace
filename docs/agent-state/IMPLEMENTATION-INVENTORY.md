@@ -230,3 +230,27 @@ container digests, independent audit, Postgres drill, live AI provider eval).
 
 **Counts after session:** 140 backend tests; migration `586c804679cd` (zero drift);
 E2E 26/26; SBOM 0.4.0; release manifest regenerated (DSSE).
+
+
+### 2026-12-31 — v0.5 MFA, lockout, identity retention, proxy DELETE fix (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.5-REPORT.md`; self-review: `V0.5-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- TOTP MFA (`core/totp.py`, RFC 6238): enroll/activate/disable, hashed single-use recovery
+  codes, login `totp_required` flow, recovery-code login, audit rows, admin console
+  "My security" panel, login TOTP prompt (E2E).
+- Per-account lockout (max failures/lockout minutes; 423 after correct password only;
+  admin reset unlocks; expiry); failure counters commit before 401 rollback.
+- Shared login limiter honours `RATE_LIMIT_BACKEND=db`.
+- Retention cleanup of expired console sessions (>30d past expiry) and expired OIDC states.
+- Console proxy `DELETE` handler (was missing → admin DELETEs 405) + same-origin Origin
+  check on state-changing console routes (`/api/backend/*`, `/api/session`, `/api/logout`).
+
+Still **E/F (roadmap)**: WebAuthn/passkeys, TOTP secret at-rest encryption, admin reset-MFA,
+TOTP replay cache; plus prior roadmap items (SAML/SCIM, refresh tokens, per-project RBAC,
+live IdP test, KMS/HSM, Sigstore keyless, WORM anchoring, TEE, OTel, TS SDK, scheduled
+reports, container digests, Postgres drill, live AI provider eval, independent audit).
+
+**Counts after session:** 145 backend tests; migration `e2eeffe3ce5d` (zero drift);
+E2E 34/34; SBOM 0.5.0; release manifest regenerated (DSSE).

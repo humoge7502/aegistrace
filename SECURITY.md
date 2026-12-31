@@ -41,6 +41,11 @@ denial-of-service by sheer bandwidth.
   client IP). Optional OIDC SSO (Enterprise `sso` feature) uses authorization-code + PKCE,
   single-use state/nonce and ID-token verification limited to RS256/ES256 with
   iss/aud/exp/nbf/nonce checks; `/auth/oidc/config` exposes public metadata only.
+  **MFA**: users can enable TOTP (RFC 6238, 6 digits, 30 s, ±1 step) with single-use
+  recovery codes stored as SHA-256 hashes; password logins then require a TOTP or recovery
+  code. **Lockout**: `AEGISTRACE_LOGIN_MAX_FAILURES` (default 8) failed attempts lock the
+  account for `AEGISTRACE_LOGIN_LOCKOUT_MINUTES` (default 15); locked accounts get 423 only
+  after a correct password (no account-state oracle).
 - **AuthZ**: role sets enforced server-side (`admin/operator/agent/viewer`) plus tenant
   scoping on every query. Cross-tenant identifiers return 404.
 - **Isolation**: tenant-scoped uniqueness for external ids; every table carries `tenant_id`;
@@ -98,8 +103,12 @@ denial-of-service by sheer bandwidth.
    output is interpretation, can be wrong, and is never treated as evidence (stored beside
    the deterministic report with a disclaimer).
 9. OIDC SSO is verified against a local stub IdP only; run it against your real IdP before
-   relying on it. No SAML, SCIM or MFA/WebAuthn. The login rate limiter is in-process
-   (per instance) and there is no per-account lockout.
+   relying on it. No SAML, SCIM or WebAuthn/passkeys (TOTP MFA exists). OIDC logins are not
+   challenged for a local TOTP (the IdP owns federated MFA). The per-IP login limiter is
+   in-process unless `AEGISTRACE_RATE_LIMIT_BACKEND=db`.
+11. TOTP secrets are stored in plaintext in the `users` table (recovery codes are hashed);
+    rely on database/volume encryption. There is no TOTP replay cache inside the ±1-step
+    window and no admin "reset MFA" endpoint (lost-device recovery needs account recovery).
 10. Console users and roles are tenant-wide; there is no per-project/per-environment
     authorization scope, and user emails are globally unique across tenants.
 

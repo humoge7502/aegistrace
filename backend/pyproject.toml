@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aegistrace-backend"
-version = "0.4.0"
+version = "0.5.0"
 description = "AegisTrace — continuous AI execution attestation and runtime causal trust (backend service)"
 requires-python = ">=3.11"
 dependencies = [

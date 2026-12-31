@@ -5,6 +5,8 @@ Retention (per tenant, `tenant.settings.retention_days` or the global
   - deletes raw events older than the cutoff from the front of the hash chain and
     advances the tenant's `event_chain_floor_{seq,hash}` anchor, so the retained
     suffix stays verifiable.
+  - deletes long-expired identity artefacts too: console sessions that expired more
+    than 30 days ago, and expired single-use OIDC state rows.
   - does NOT delete executions, certificates, audit rows or trust decisions by
     default (evidence integrity for investigations outranks storage savings).
 
@@ -52,9 +54,17 @@ def enforce_retention_for_tenant(session: Session, tenant: models.Tenant, defaul
     ).scalars().all()
     chained = [r for r in rows if r.chain_seq is not None]
     newest = max(chained, key=lambda r: r.chain_seq) if chained else None
+    session_grace = now - timedelta(days=30)
+    stale_sessions = session.execute(
+        select(models.UserSession).where(
+            models.UserSession.tenant_id == tenant.id,
+            models.UserSession.expires_at < session_grace,
+        )
+    ).scalars().all()
     summary = {
         "tenant_id": str(tenant.id), "retention_days": days, "cutoff": cutoff.isoformat(),
         "candidate_events": len(rows), "deleted_events": 0,
+        "expired_sessions_candidate": len(stale_sessions), "deleted_sessions": 0,
         "floor_seq": tenant.event_chain_floor_seq or 0,
         "dry_run": dry_run,
     }
@@ -66,7 +76,10 @@ def enforce_retention_for_tenant(session: Session, tenant: models.Tenant, defaul
         summary["floor_seq"] = newest.chain_seq
     for r in rows:
         session.delete(r)
+    for s in stale_sessions:
+        session.delete(s)
     summary["deleted_events"] = len(rows)
+    summary["deleted_sessions"] = len(stale_sessions)
     session.flush()
     return summary
 
@@ -91,8 +104,20 @@ def run_retention(session: Session, *, tenant_id: uuid.UUID | None = None,
                 detail={"deleted_events": res["deleted_events"],
                         "retention_days": res["retention_days"], "cutoff": res["cutoff"]},
             )
+    now_utc = _as_utc(now or models.utcnow())
+    expired_states = session.execute(
+        select(models.OidcState).where(models.OidcState.expires_at < now_utc)
+    ).scalars().all()
+    deleted_states = 0
+    if not dry_run:
+        for st in expired_states:
+            session.delete(st)
+        deleted_states = len(expired_states)
+        session.flush()
     return {"dry_run": dry_run, "tenants": results,
-            "deleted_total": sum(r["deleted_events"] for r in results)}
+            "deleted_total": sum(r["deleted_events"] for r in results),
+            "deleted_sessions_total": sum(r["deleted_sessions"] for r in results),
+            "expired_oidc_states": len(expired_states) if dry_run else deleted_states}
 
 
 def erase_execution(session: Session, tenant_id: uuid.UUID, execution: models.Execution,

@@ -140,12 +140,15 @@ single-use (CONSUMED).
 | GET | `/api/v1/users` | admin | List tenant users (never password hashes). |
 | PATCH | `/api/v1/users/{id}` | admin | `{name?, role?, status?}`; cannot demote/disable the last active admin user (422); cannot disable your own account (422); disabling revokes sessions. |
 | POST | `/api/v1/users/{id}/password` | admin | `{password?}` reset; returns `initial_password` when generated; revokes the user's sessions. |
-| POST | `/api/v1/auth/login` | public | `{email, password}` → `{session_token: ats_…, expires_at, user, tenant_id}`. Generic 401 for unknown/wrong/disabled; 429 when the per-IP login limiter trips. |
+| POST | `/api/v1/auth/login` | public | `{email, password, totp_code?, recovery_code?}` → `{session_token: ats_…, expires_at, user, tenant_id}`. Generic 401 for unknown/wrong/disabled; after a correct password on an MFA-enabled account without a code → 401 `{"detail":"totp_required"}`; wrong TOTP/recovery code → generic 401; **423** locked (correct password, account locked after repeated failures); 429 when the per-IP login limiter trips. |
 | POST | `/api/v1/auth/logout` | auth | Revokes the calling session (API-key callers: `revoked: false`). |
-| GET | `/api/v1/auth/me` | auth | Current auth type, role, user id / session id and session expiry. |
+| GET | `/api/v1/auth/me` | auth | Current auth type, role, user id / session id, session expiry, `mfa_enabled`, `mfa_pending`. |
 | GET | `/api/v1/auth/sessions?user_id=` | admin | Active (unrevoked, unexpired) sessions for the tenant. |
 | DELETE | `/api/v1/auth/sessions/{id}` | admin | Revoke one session. |
 | POST | `/api/v1/auth/me/password` | session | `{current_password, new_password}` — self-service change; revokes other sessions. |
+| POST | `/api/v1/auth/me/mfa/enroll` | session | Start TOTP enrollment → `{secret, otpauth_uri, digits: 6, period: 30}` (secret shown once). 409 when MFA is already enabled. |
+| POST | `/api/v1/auth/me/mfa/activate` | session | `{code}` → `{enabled: true, recovery_codes: [8]}` (shown once; stored as hashes). 400 invalid code; 409 not enrolled / already enabled. |
+| POST | `/api/v1/auth/me/mfa/disable` | session | `{password, code?}` → `{enabled: false}`; 400 on wrong password/code. |
 | GET | `/api/v1/auth/oidc/config` | public | `{enabled, issuer, client_id, redirect_uri, scopes}` (no secret). |
 | GET | `/api/v1/auth/oidc/start` | public | Creates single-use state (10 min) + nonce + PKCE; returns `{authorization_url, state}`. 409 when OIDC is not configured. |
 | POST | `/api/v1/auth/oidc/callback` | public | `{code, state}` → same session payload as password login. 402 when the user's tenant lacks the Enterprise `sso` feature; 401/403 on verification, domain, verified-email or auto-provision failures. |

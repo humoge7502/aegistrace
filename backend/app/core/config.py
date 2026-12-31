@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     # --- human identity: users + sessions + optional OIDC SSO ---
     session_ttl_hours: int = 12
     login_rate_limit_per_minute: int = 20  # per client IP for password / OIDC callback attempts
+    login_max_failures: int = 8             # failed password/MFA attempts before a temporary lock
+    login_lockout_minutes: int = 15         # lockout duration after login_max_failures
     oidc_issuer: str | None = None          # e.g. https://idp.example.com  (enables OIDC when set with client id)
     oidc_client_id: str | None = None
     oidc_client_secret: str | None = None

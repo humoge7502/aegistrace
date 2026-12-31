@@ -2,6 +2,59 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.5.0] — 2026-12-31
+
+### Added — MFA, lockout and identity hardening
+- **TOTP MFA** (RFC 6238, 6 digits, 30 s, ±1 step skew; stdlib implementation in
+  `core/totp.py`): per-user enrollment (`POST /api/v1/auth/me/mfa/enroll` → secret +
+  `otpauth://` URI shown once; `POST .../mfa/activate {code}` → 8 single-use recovery codes
+  stored as SHA-256 hashes; `POST .../mfa/disable {password, code?}`). Password login now
+  returns `401 {"detail": "totp_required"}` after a correct password when MFA is enabled and
+  accepts `totp_code` or `recovery_code`; recovery codes are consumed exactly once; MFA
+  enroll/activate/disable and MFA logins are audited. OIDC logins remain governed by the
+  IdP's own MFA (local TOTP applies to password logins; documented).
+- **Per-account lockout**: `AEGISTRACE_LOGIN_MAX_FAILURES` (default 8) failed
+  password/MFA attempts lock the account for `AEGISTRACE_LOGIN_LOCKOUT_MINUTES` (default 15).
+  Locked accounts get `423` only after a correct password (no account-state leak via
+  wrong-password probes); counters commit before the 401 rollback; success clears them;
+  an admin password reset lifts the lockout.
+- **Shared login limiter**: the per-IP login/SSO-callback limiter now honours
+  `AEGISTRACE_RATE_LIMIT_BACKEND=db` (shared fixed-window counters) in addition to the
+  in-process bucket.
+- **Retention cleanup for identity artefacts**: retention runs now delete console sessions
+  that expired more than 30 days ago and expired OIDC state rows (reported as
+  `deleted_sessions_total` / `expired_oidc_states`; dry-run reports candidates).
+- Console: **My security · two-factor authentication** section in Administration (check
+  account, enroll, activate with code, show recovery codes once, disable with password);
+  login page prompts for the authentication code (TOTP or recovery code) when the backend
+  answers `totp_required`.
+
+### Fixed — console proxy
+- **`DELETE` was missing from the console backend proxy** (`frontend/app/api/backend/[...path]/route.ts`)
+  so admin DELETE actions (e.g. revoking a user session) failed from the UI. Added the
+  DELETE handler and covered it in the browser E2E (admin lists and revokes a user session
+  through the proxy).
+- **Same-origin check** for state-changing console routes (`/api/backend/*`, `/api/session`,
+  `/api/logout`): requests carrying a mismatching `Origin` header are rejected with 403
+  (defence in depth on top of the SameSite=Lax cookie; non-browser clients without Origin
+  are unaffected).
+
+### Schema & docs
+- Alembic migration `e2eeffe3ce5d` (users: totp_secret, totp_enabled, recovery_codes,
+  failed_login_count, locked_until; server defaults so existing user rows upgrade cleanly);
+  migration gate zero-drift.
+- Version 0.5.0; `.env.example`, `API_REFERENCE.md`, `SECURITY.md`, `OPERATIONS.md`,
+  `PRIVACY.md`, `SECURITY_ROADMAP.md`, `ENTERPRISE_GUIDE.md`, `ARCHITECTURE.md` updated.
+
+### Test results at 0.5.0
+- **145 backend tests pass** (140 + 5 new in `test_mfa.py`: RFC 6238 vectors + window,
+  enroll/activate/login/recovery/disable, lockout incl. admin-reset unlock and expiry,
+  shared login limiter with `db` backend, identity retention cleanup).
+- Browser E2E: **34/34** checks (adds MFA enrollment via API, TOTP prompt + code login in
+  the browser, admin session listing and `DELETE` revoke through the console proxy, revoked
+  session rejected).
+- `docs/reports/V0.5-REPORT.md` for gates and unverified list.
+
 ## [0.4.0] — 2026-12-31
 
 ### Added — human identity: users, sessions, SSO

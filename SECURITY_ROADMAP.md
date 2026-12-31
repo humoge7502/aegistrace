@@ -28,7 +28,8 @@ Prioritised hardening work not yet implemented. Each item notes why it matters a
    Object Lock, or a transparency log) so tampering with DB + tenant row is detectable.
 8. ~~**SSO / OIDC + sessions**~~ **OIDC SSO + console users/sessions landed in v0.4**
    (auth code + PKCE, Enterprise `sso` entitlement, per-user audit identity for sessions).
-   Still open: SCIM lifecycle, SAML, MFA/WebAuthn, refresh-token rotation, project-scoped RBAC.
+   TOTP MFA, per-account lockout and shared login limiting landed in v0.5. Still open:
+   SCIM lifecycle, SAML, WebAuthn/passkeys, refresh-token rotation, project-scoped RBAC.
 9. ~~**Two-person approval for high-risk operations**~~ **Done in v0.3** (erasure, API-key
    revoke/rotate, signing-key rotate/revoke, policy updates, retention enforcement; payload
    hash-bound, single-use, audited; v0.4 binds requests to the requester's user id or API-key

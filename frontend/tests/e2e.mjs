@@ -8,6 +8,7 @@
 // Verifies: login via session cookie, every console page renders with the real API,
 // detection triage through the UI, and creating an investigation + note through the UI.
 
+import crypto from "node:crypto";
 import { chromium } from "playwright";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
@@ -25,6 +26,35 @@ function check(name, cond, extra = "") {
     failures += 1;
     console.error(`FAIL ${name} ${extra}`);
   }
+}
+
+// Minimal TOTP (RFC 6238, 6 digits, 30s) so the browser flow can be exercised end-to-end.
+function base32Decode(input) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const out = [];
+  for (const ch of input.replace(/=+$/, "").toUpperCase()) {
+    const idx = alphabet.indexOf(ch);
+    if (idx < 0) throw new Error("invalid base32 secret");
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+
+function totpCode(secret) {
+  const counter = Math.floor(Date.now() / 1000 / 30);
+  const buf = Buffer.alloc(8);
+  buf.writeBigUInt64BE(BigInt(counter));
+  const digest = crypto.createHmac("sha1", base32Decode(secret)).update(buf).digest();
+  const offset = digest[digest.length - 1] & 0x0f;
+  const code = ((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).toString().padStart(6, "0");
+  return code;
 }
 
 async function seedDetection() {
@@ -156,6 +186,68 @@ if (stillLogin) {
 }
 check("no uncaught page errors (password user)", userErrors.length === 0, userErrors.join(" | "));
 await userCtx.close();
+
+// 6. TOTP MFA: enroll via the session API, then confirm the browser login prompts for the
+//    code; finally an admin revokes that session through the console proxy (DELETE).
+const mfaEmail = `e2e-mfa-${Date.now()}@example.test`;
+const mfaPassword = "e2e-mfa-strong-password";
+const createMfaUser = await fetch(`${API}/api/v1/users`, {
+  method: "POST",
+  headers: { "X-API-Key": KEY, "Content-Type": "application/json" },
+  body: JSON.stringify({ email: mfaEmail, name: "MFA User", role: "operator", password: mfaPassword }),
+});
+check("MFA user created via API", createMfaUser.status === 200, `HTTP ${createMfaUser.status}`);
+const mfaLogin = await fetch(`${API}/api/v1/auth/login`, {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email: mfaEmail, password: mfaPassword }),
+});
+const mfaSessionToken = (await mfaLogin.json()).session_token;
+const enrollRes = await fetch(`${API}/api/v1/auth/me/mfa/enroll`, {
+  method: "POST",
+  headers: { "X-API-Key": mfaSessionToken, "Content-Type": "application/json" },
+  body: "{}",
+});
+const enrollBody = await enrollRes.json();
+const mfaSecret = enrollBody.secret;
+const activateRes = await fetch(`${API}/api/v1/auth/me/mfa/activate`, {
+  method: "POST",
+  headers: { "X-API-Key": mfaSessionToken, "Content-Type": "application/json" },
+  body: JSON.stringify({ code: totpCode(mfaSecret) }),
+});
+check("MFA enrolled and activated via API", enrollRes.status === 200 && activateRes.status === 200,
+  `enroll=${enrollRes.status} activate=${activateRes.status}`);
+
+const mfaCtx = await browser.newContext();
+const mfaPage = await mfaCtx.newPage();
+const mfaErrors = [];
+mfaPage.on("pageerror", (err) => mfaErrors.push(String(err)));
+await mfaPage.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+await mfaPage.click('button[role="tab"]:has-text("Email")');
+await mfaPage.fill("#email", mfaEmail);
+await mfaPage.fill("#password", mfaPassword);
+await mfaPage.click('button[type="submit"]');
+await mfaPage.locator("#totp").waitFor({ timeout: 15000 });
+check("MFA login prompts for authentication code", await mfaPage.locator("#totp").isVisible());
+await mfaPage.fill("#totp", totpCode(mfaSecret));
+await mfaPage.click('button[type="submit"]');
+await mfaPage.waitForURL((url) => url.pathname === "/app", { timeout: 20000 });
+check("TOTP code completes password login", new URL(mfaPage.url()).pathname === "/app");
+
+const sessionList = await page.evaluate(async () => await (await fetch("/api/backend/auth/sessions")).json());
+const mfaSession = Array.isArray(sessionList) ? sessionList.find((s) => s.email === mfaEmail) : null;
+check("admin sees the MFA user's session via console proxy", Boolean(mfaSession));
+let deleteStatus = 0;
+if (mfaSession) {
+  deleteStatus = await page.evaluate(async (id) => {
+    const res = await fetch(`/api/backend/auth/sessions/${id}`, { method: "DELETE" });
+    return res.status;
+  }, mfaSession.id);
+}
+check("session revoke through console proxy (DELETE) works", deleteStatus === 200, `HTTP ${deleteStatus}`);
+const afterRevoke = await mfaPage.evaluate(async () => (await fetch("/api/backend/auth/me")).status);
+check("revoked session is rejected by the backend", afterRevoke === 401, `HTTP ${afterRevoke}`);
+check("no uncaught page errors (MFA user)", mfaErrors.length === 0, mfaErrors.join(" | "));
+await mfaCtx.close();
 
 await browser.close();
 if (failures > 0) {

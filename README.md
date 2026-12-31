@@ -14,6 +14,15 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.5 (added on top of v0.4)
+
+| Area | Capability |
+|---|---|
+| **MFA** | TOTP two-factor for console users (enroll → `otpauth://` URI → activate → 8 single-use recovery codes); password login prompts for the code; disable with password; audited |
+| **Brute-force protection** | Per-account lockout (8 failures → 15 min) without a lockout oracle; shared login limiter honours the `db` backend |
+| **Data lifecycle** | Retention purges long-expired console sessions and expired OIDC state rows |
+| **Console** | "My security" two-factor panel in Administration; login TOTP/recovery prompt; fixed missing proxy `DELETE` (session revoke now works from the UI); same-origin check on state-changing console routes |
+
 ## What's in v0.4 (added on top of v0.3)
 
 | Area | Capability |
@@ -88,18 +97,19 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.4-REPORT.md` · `docs/reports/V0.3-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.5-REPORT.md` · `docs/reports/V0.4-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.4.0)
+## Honest status (v0.5.0)
 
-**Verified in this repository:** 140 tests passing, AttackBench 14/14 + DetectionBench 12/12
+**Verified in this repository:** 145 tests passing, AttackBench 14/14 + DetectionBench 12/12
 with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
 offline bundle/DSSE verification via CLI, SQLite backup/restore drill with chain
 verification, frontend build + live SSR smoke of all console pages, and a Playwright
-browser E2E (26 checks: API-key login, 13 pages, detection triage, investigation + note
+browser E2E (34 checks: API-key login, 13 pages, detection triage, investigation + note
 creation, console-user password login, session browsing, logout redirect, generic
-wrong-password error). Full v0.4 specifics: `docs/reports/V0.4-REPORT.md`; v0.3:
-`docs/reports/V0.3-REPORT.md`; v0.2: `docs/reports/V0.2-REPORT.md`.
+wrong-password error, MFA enrollment + TOTP prompt + code login, admin session revoke via
+proxy DELETE). Full v0.5 specifics: `docs/reports/V0.5-REPORT.md`; v0.4:
+`docs/reports/V0.4-REPORT.md`; v0.3: `docs/reports/V0.3-REPORT.md`.
 
 **Not verified / not present:** OIDC against a real IdP (local stub only), live provider API
 calls (stub-verified only), Docker compose run (no daemon in build env), PostgreSQL load

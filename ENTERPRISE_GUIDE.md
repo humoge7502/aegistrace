@@ -57,6 +57,7 @@ key rotation) — no feature is artificially removed.
 | AI component inventory / ML-BOM | `GET /api/v1/inventory`, `/api/v1/inventory/cyclonedx` (CycloneDX 1.5) |
 | Two-person approvals for high-risk actions | `require_approvals` setting + `/api/v1/approvals` (202 → second admin decides → single-use) |
 | Console users & sessions | `POST /api/v1/users`, email+password login, revocable expiring sessions, admin password reset |
+| TOTP MFA + lockout | `/api/v1/auth/me/mfa/*`, recovery codes, per-account lockout (8 failures → 15 min), login TOTP prompt in the console |
 | OIDC SSO (Enterprise) | `AEGISTRACE_OIDC_*` config; authorization-code + PKCE; JIT provisioning, domain allow-list; `sso` entitlement enforced |
 
 ## 6. Pilot deployment checklist
@@ -87,8 +88,8 @@ key rotation) — no feature is artificially removed.
 
 ## 8. Known enterprise gaps (plan around them)
 
-- SSO is OIDC only (no SAML/SCIM/MFA yet) and has been tested against a stub IdP, not a live
-  provider. Console users exist, so approvals from session users bind to the user id; API-key
+- SSO is OIDC only (no SAML/SCIM yet; TOTP MFA is available for password logins) and has
+  been tested against a stub IdP, not a live provider. Console users exist, so approvals from session users bind to the user id; API-key
   admins still exist as a break-glass path. Roles are tenant-wide (no project-level scopes).
 - No HA topology or load-tested PostgreSQL numbers in this repo.
 - No independent audit/pen-test/SOC 2.

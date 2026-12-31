@@ -68,6 +68,16 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-134 | Admin Team & Sessions UI | Frontend | AT-130 | done | AdminClient.tsx, admin/page.tsx |
 | AT-135 | Execution Explorer filters + `GET /api/v1/projects` + Reports card | Backend+Frontend | AT-103 | done | executions/page.tsx, reports/service.py, test_reports.py |
 
+## v0.5.0 — MFA, lockout, identity retention, proxy fix (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-140 | TOTP MFA (enroll/activate/disable, recovery codes, login challenge) | Identity | AT-131 | done | core/totp.py, api/users.py, test_mfa.py |
+| AT-141 | Per-account lockout + shared (db) login limiter | Identity | AT-131 | done | identity/service.py, api/deps.py login_rate_ok, test_mfa.py |
+| AT-142 | Retention cleanup for expired sessions + OIDC states | Platform | AT-126 | done | maintenance/retention.py, test_mfa.py |
+| AT-143 | Console: My-security MFA panel + login TOTP prompt + proxy DELETE fix + Origin check | Frontend | AT-140 | done | AdminClient.tsx, LoginForm.tsx, lib/origin.ts, route.ts, e2e 34/34 |
+| AT-144 | Admin password reset lifts lockout | Identity | AT-141 | done | api/users.py reset_password, test_mfa.py |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -81,3 +91,4 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-11 (v0.3) Pending approval requests never expire; approvals bind to API keys until SSO.
 - Q-12 (v0.4) OIDC real-IdP sandbox test pending (stub IdP covered).
 - Q-13 (v0.4) Global email namespace; JIT SSO into oldest tenant; login limiter per-instance; no SAML/SCIM/MFA.
+- Q-14 (v0.5) TOTP secret plaintext in DB; no replay cache in ±30s window; no admin reset-MFA endpoint; OIDC logins skip local TOTP.

@@ -30,6 +30,22 @@ def _rate_limit_ok(request: Request, subject: str) -> bool:
     return request.app.state.rate_limiter.allow(subject)
 
 
+def login_rate_ok(request: Request) -> bool:
+    """Per-client-IP limit for unauthenticated login attempts (password + OIDC callback)."""
+    host = getattr(getattr(request, "client", None), "host", None) or "unknown"
+    subject = f"login:{host}"
+    if getattr(request.app.state, "rate_limit_backend", "memory") == "db":
+        try:
+            per_minute = int(getattr(request.app.state.settings, "login_rate_limit_per_minute", 20))
+            return db_rate_limit_allow(request.app.state.session_factory, subject, per_minute)
+        except Exception:  # pragma: no cover - counter glitch must not block login checks
+            pass
+    limiter = getattr(request.app.state, "login_limiter", None)
+    if limiter is None:
+        return True
+    return limiter.allow(subject)
+
+
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 

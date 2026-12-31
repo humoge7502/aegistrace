@@ -15,6 +15,8 @@ export default function LoginForm({
   const [apiKey, setApiKey] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [needsTotp, setNeedsTotp] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
 
@@ -23,7 +25,17 @@ export default function LoginForm({
     setBusy(true);
     setError(null);
     try {
-      const payload = mode === "key" ? { apiKey } : { email, password };
+      let payload: Record<string, string>;
+      if (mode === "key") {
+        payload = { apiKey };
+      } else {
+        payload = { email, password };
+        const code = totpCode.trim();
+        if (needsTotp && code) {
+          if (/^\d{6}$/.test(code)) payload.totp_code = code;
+          else payload.recovery_code = code;
+        }
+      }
       const res = await fetch("/api/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -31,6 +43,11 @@ export default function LoginForm({
       });
       const body = await res.json();
       if (!res.ok || !body.ok) {
+        if (body.error === "totp_required") {
+          setNeedsTotp(true);
+          setError("Enter the 6-digit code from your authenticator app, or a recovery code.");
+          return;
+        }
         setError(body.error ?? "sign-in failed");
         return;
       }
@@ -49,7 +66,7 @@ export default function LoginForm({
           type="button"
           role="tab"
           aria-selected={mode === "key"}
-          onClick={() => { setMode("key"); setError(null); }}
+          onClick={() => { setMode("key"); setNeedsTotp(false); setTotpCode(""); setError(null); }}
           className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
             mode === "key" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
           }`}
@@ -60,7 +77,7 @@ export default function LoginForm({
           type="button"
           role="tab"
           aria-selected={mode === "password"}
-          onClick={() => { setMode("password"); setError(null); }}
+          onClick={() => { setMode("password"); setNeedsTotp(false); setTotpCode(""); setError(null); }}
           className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
             mode === "password" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
           }`}
@@ -111,6 +128,22 @@ export default function LoginForm({
               aria-describedby={error ? "login-error" : undefined}
               className="mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
             />
+            {needsTotp ? (
+              <>
+                <label htmlFor="totp" className="microlabel mt-3 block">Authentication code</label>
+                <input
+                  id="totp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  placeholder="123456 or recovery code"
+                  aria-describedby={error ? "login-error" : undefined}
+                  className="mono mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
+                />
+              </>
+            ) : null}
           </>
         )}
         {error ? (

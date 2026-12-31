@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { BACKEND_URL, KEY_COOKIE } from "@/lib/api";
+import { forbiddenOrigin, originAllowed } from "@/lib/origin";
 
 // exact first-segment allowlist (no prefix tricks, no dot-segment escapes)
 const ALLOWED_ROOTS = new Set([
@@ -13,6 +14,7 @@ const ALLOWED_ROOTS = new Set([
 ]);
 
 async function proxy(req: Request, segments: string[], search: string) {
+  if (!originAllowed(req)) return forbiddenOrigin();
   const store = await cookies();
   const key = store.get(KEY_COOKIE)?.value;
   if (!key) return NextResponse.json({ error: "not signed in" }, { status: 401 });
@@ -53,6 +55,10 @@ export async function PUT(req: Request, ctx: Ctx) {
   return proxy(req, (await ctx.params).path, url.search);
 }
 export async function PATCH(req: Request, ctx: Ctx) {
+  const url = new URL(req.url);
+  return proxy(req, (await ctx.params).path, url.search);
+}
+export async function DELETE(req: Request, ctx: Ctx) {
   const url = new URL(req.url);
   return proxy(req, (await ctx.params).path, url.search);
 }

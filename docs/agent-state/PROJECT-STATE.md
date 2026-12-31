@@ -5,17 +5,17 @@ it after completing a meaningful task._
 
 ## Current phase
 
-**v0.4.0 — human identity (users, sessions, OIDC SSO) + execution explorer filters — COMPLETE (verified locally).**
-Report: `docs/reports/V0.4-REPORT.md`. Previous: `docs/reports/V0.3-REPORT.md`,
-`docs/reports/V0.2-REPORT.md`, `docs/FINAL-REPORT.md` (v0.1.0). Inventory:
-`IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.4-REVIEW.md`. Release manifest (DSSE):
-`docs/releases/` (regenerated for 0.4.0).
+**v0.5.0 — MFA (TOTP), account lockout, shared login limiter, identity retention cleanup, proxy DELETE fix — COMPLETE (verified locally).**
+Report: `docs/reports/V0.5-REPORT.md`. Previous: `docs/reports/V0.4-REPORT.md`,
+`docs/reports/V0.3-REPORT.md`, `docs/reports/V0.2-REPORT.md`, `docs/FINAL-REPORT.md`
+(v0.1.0). Inventory: `IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.5-REVIEW.md`.
+Release manifest (DSSE): `docs/releases/` (regenerated for 0.5.0).
 
-Gates green on the build machine (2026-12-31): see `docs/reports/V0.4-REPORT.md` §3 —
-140 backend tests, migration gate (legacy v0.1 upgrade + zero drift, new revision
-`586c804679cd`), ruff, bandit -ll, secret scan, SBOM 0.4.0, frontend lint 0 errors + build,
-Playwright E2E 26/26 (API-key + password login/logout), live proxy smoke (password login →
-projects via proxy → filtered executions), restore drill, DSSE offline verification.
+Gates green on the build machine (2026-12-31): see `docs/reports/V0.5-REPORT.md` §3 —
+145 backend tests, migration gate (legacy v0.1 upgrade + zero drift, new revision
+`e2eeffe3ce5d`), ruff, bandit -ll, secret scan, SBOM 0.5.0, frontend lint 0 errors + build,
+Playwright E2E 34/34 (adds MFA enrollment + TOTP browser login, admin session revoke via
+proxy DELETE), restore drill, DSSE offline verification.
 
 ## Architecture snapshot (v0.3)
 
@@ -47,7 +47,10 @@ projects via proxy → filtered executions), restore drill, DSSE offline verific
   JWKS, PKCE, RS256/ES256 id-token verification) + `api/users.py`/`api/oidc.py`. Console users
   (`users`) and server-side sessions (`user_sessions`, `ats_…` tokens), OIDC SSO gated by the
   Enterprise `sso` feature, single-use `oidc_states`. Sessions and API keys share the
-  X-API-Key/Bearer channel; role resolved per request. Approvals bind to API-key id or user id.
+  X-API-Key/Bearer channel; role resolved per request. Approvals bind to API-key id or user id. **MFA**: TOTP (`core/totp.py`) enroll/activate/
+  disable, 8 hashed single-use recovery codes, login requires `totp_code`/`recovery_code`
+  when enabled; per-account lockout (8 failures → 15 min, 423 only after correct password);
+  login limiter honours `RATE_LIMIT_BACKEND=db`; retention purges expired sessions/OIDC states.
 - Platform: `core/ratelimit.py` (`RATE_LIMIT_BACKEND=db` fixed-window counters) +
   `core/logging.py` (traceparent/request-id contextvars, JSON formatter); access log line
   per request.
@@ -78,11 +81,12 @@ approval payload-hash binding, tenant plan semantics.
 - OPEN Q-7: Pending approval requests never expire automatically.
 - OPEN Q-8: RESOLVED in v0.4 — console users + sessions exist; approvals from session users bind to the user id.
 - OPEN Q-12 (v0.4): OIDC verified against a local stub IdP only; live IdP sandbox test pending.
-- OPEN Q-13 (v0.4): email namespace is global; JIT SSO users join the oldest tenant; no SAML/SCIM/MFA; login limiter per-instance.
+- OPEN Q-13 (v0.4): email namespace is global; JIT SSO users join the oldest tenant; no SAML/SCIM; login limiter per-instance unless RATE_LIMIT_BACKEND=db.
+- OPEN Q-14 (v0.5): TOTP secret stored plaintext in DB (no key wrapping); no TOTP replay cache in ±30s window; no admin reset-MFA endpoint; OIDC logins skip local TOTP.
 
 ## Deferred work
 
-- SAML/SCIM/MFA/refresh-token rotation; per-project RBAC; shared login limiter; live IdP test.
+- WebAuthn/passkeys, TOTP secret encryption, admin reset-MFA, refresh-token rotation; SAML/SCIM; per-project RBAC; live IdP test.
 - KMS/HSM signer; Sigstore keyless; WORM external anchoring.
 - Host-level runtime agent (eBPF / TEE measured boot); per-event replay nonces.
 - OTel export; TypeScript SDK; scheduled compliance report delivery; container image

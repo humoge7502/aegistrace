@@ -29,6 +29,11 @@ export type UserRow = {
   status: string; has_password: boolean; created_at: string | null; last_login_at: string | null;
 };
 
+export type MeInfo = {
+  auth_type: string; role: string; key_name: string; user_id?: string | null;
+  mfa_enabled?: boolean; mfa_pending?: boolean;
+};
+
 export type SessionRow = {
   id: string; user_id: string; email: string | null; created_at: string | null;
   expires_at: string | null; last_seen_at: string | null; user_agent: string;
@@ -70,6 +75,12 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
   const [newRole, setNewRole] = useState("viewer");
   const [newPassword, setNewPassword] = useState("");
   const [userNotice, setUserNotice] = useState<string | null>(null);
+  const [me, setMe] = useState<MeInfo | null>(null);
+  const [enroll, setEnroll] = useState<{ secret: string; otpauth_uri: string } | null>(null);
+  const [enrollCode, setEnrollCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [mfaPassword, setMfaPassword] = useState("");
+  const [mfaNote, setMfaNote] = useState<string | null>(null);
   const [keys, setKeys] = useState(initialKeys);
   const [keyName, setKeyName] = useState("");
   const [keyRole, setKeyRole] = useState("agent");
@@ -120,6 +131,59 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
       if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "decision failed"); return; }
       setApprovals((as) => as.filter((a) => a.id !== id));
       setMessage(`Approval ${approve ? "granted" : "rejected"}.`);
+    } finally { setBusy(false); }
+  }
+
+  async function loadMe() {
+    setError(null);
+    try {
+      const res = await fetch("/api/backend/auth/me");
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "could not load account"); return; }
+      setMe(body);
+    } catch { setError("could not load account"); }
+  }
+
+  async function startMfaEnroll() {
+    setBusy(true); setError(null); setMfaNote(null); setRecoveryCodes([]);
+    try {
+      const res = await fetch("/api/backend/auth/me/mfa/enroll", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "MFA enrollment failed"); return; }
+      setEnroll({ secret: body.secret, otpauth_uri: body.otpauth_uri });
+      setEnrollCode("");
+    } finally { setBusy(false); }
+  }
+
+  async function activateMfa() {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch("/api/backend/auth/me/mfa/activate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: enrollCode.trim() }),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "activation failed"); return; }
+      setRecoveryCodes(body.recovery_codes ?? []);
+      setEnroll(null); setEnrollCode("");
+      setMfaNote("MFA is now enabled. Future password sign-ins require a code.");
+      await loadMe();
+    } finally { setBusy(false); }
+  }
+
+  async function disableMfa() {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch("/api/backend/auth/me/mfa/disable", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: mfaPassword }),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "could not disable MFA"); return; }
+      setMfaPassword(""); setRecoveryCodes([]); setMfaNote("MFA disabled.");
+      await loadMe();
     } finally { setBusy(false); }
   }
 
@@ -246,6 +310,80 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
     <div className="space-y-5">
       {error ? <p role="alert" className="text-xs text-untrust">{error}</p> : null}
       {message ? <p className="text-xs text-trust">{message}</p> : null}
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="border-b border-hairline px-4 py-2.5"><h2 className="microlabel">My security · two-factor authentication</h2></header>
+        <div className="space-y-3 p-4 text-xs">
+          {!me ? (
+            <button type="button" disabled={busy} onClick={loadMe}
+              className="rounded border border-hairline px-2.5 py-1 text-ink-dim hover:text-ink disabled:opacity-40">
+              check my account
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mono text-ink-dim">{me.key_name}</span>
+              <span className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-ink-faint">{me.auth_type} · {me.role}</span>
+              <span className={me.mfa_enabled ? "text-trust" : "text-degraded"}>
+                {me.mfa_enabled ? "MFA enabled" : me.mfa_pending ? "MFA enrollment pending" : "MFA not enabled"}
+              </span>
+              <button type="button" disabled={busy} onClick={loadMe} className="ml-auto text-[10px] text-ink-faint hover:text-ink">refresh</button>
+            </div>
+          )}
+          {me && me.auth_type !== "session" ? (
+            <p className="text-ink-faint">
+              Sign in as a console user (email + password) to manage TOTP here; API keys cannot enroll MFA.
+            </p>
+          ) : null}
+          {me && me.auth_type === "session" && !me.mfa_enabled ? (
+            !enroll ? (
+              <button type="button" disabled={busy} onClick={startMfaEnroll}
+                className="rounded border border-accent/40 bg-accent/10 px-2.5 py-1.5 font-semibold text-accent disabled:opacity-40">
+                Enable two-factor (TOTP)
+              </button>
+            ) : (
+              <div className="space-y-2 rounded-lg border border-hairline bg-surface-2 p-3">
+                <div>
+                  <div className="microlabel">1 · secret (shown once)</div>
+                  <div className="mono mt-1 break-all text-ink">{enroll.secret}</div>
+                  <div className="mono mt-1 break-all text-[10px] text-ink-faint">{enroll.otpauth_uri}</div>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex flex-col gap-1 text-ink-dim">2 · code from your app
+                    <input value={enrollCode} onChange={(e) => setEnrollCode(e.target.value)} inputMode="numeric"
+                      placeholder="123456"
+                      className="mono w-28 rounded border border-hairline bg-canvas px-2 py-1 text-sm outline-none focus:border-accent/60" />
+                  </label>
+                  <button type="button" disabled={busy || enrollCode.trim().length < 6} onClick={activateMfa}
+                    className="rounded bg-accent px-3 py-1.5 font-semibold text-canvas disabled:opacity-40">
+                    Activate MFA
+                  </button>
+                </div>
+              </div>
+            )
+          ) : null}
+          {me && me.auth_type === "session" && me.mfa_enabled ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 text-ink-dim">account password
+                <input type="password" value={mfaPassword} onChange={(e) => setMfaPassword(e.target.value)}
+                  className="w-48 rounded border border-hairline bg-canvas px-2 py-1 text-sm outline-none focus:border-accent/60" />
+              </label>
+              <button type="button" disabled={busy || !mfaPassword} onClick={disableMfa}
+                className="rounded border border-untrust/40 px-2.5 py-1.5 text-untrust disabled:opacity-40">
+                Disable MFA
+              </button>
+            </div>
+          ) : null}
+          {recoveryCodes.length > 0 ? (
+            <div className="rounded-lg border border-accent/40 bg-accent/5 p-3">
+              <div className="microlabel text-accent">recovery codes — shown once, store offline</div>
+              <div className="mono mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4">
+                {recoveryCodes.map((c) => <span key={c}>{c}</span>)}
+              </div>
+            </div>
+          ) : null}
+          {mfaNote ? <p className="text-ink-dim">{mfaNote}</p> : null}
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-[10px] border border-hairline bg-surface">

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -42,6 +43,8 @@ def user_dict(u: models.User) -> dict:
         "auth_provider": u.auth_provider.value,
         "status": u.status.value,
         "has_password": u.password_hash is not None,
+        "mfa_enabled": bool(u.totp_enabled),
+        "mfa_pending": bool(u.totp_secret and not u.totp_enabled),
         "created_at": u.created_at.isoformat() if u.created_at else None,
         "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
     }
@@ -115,6 +118,72 @@ def authenticate_password(db: Session, email: str, password: str) -> models.User
     if user.status != UserStatus.ACTIVE:
         return None
     return user
+
+
+# --- per-account lockout -----------------------------------------------------------------
+
+
+def user_is_locked(user: models.User, now: datetime | None = None) -> bool:
+    if user.locked_until is None:
+        return False
+    return _aware(user.locked_until) > (now or now_utc())
+
+
+def record_login_failure(db: Session, user: models.User, *, max_failures: int,
+                         lockout_minutes: int) -> None:
+    """Count a failed password/MFA attempt; lock the account at the threshold.
+    Caller must commit before raising so the counter survives the request rollback."""
+    user.failed_login_count = int(user.failed_login_count or 0) + 1
+    if user.failed_login_count >= max(1, max_failures):
+        user.locked_until = now_utc() + timedelta(minutes=max(1, lockout_minutes))
+        user.failed_login_count = 0
+    db.flush()
+
+
+def clear_login_failures(user: models.User) -> None:
+    user.failed_login_count = 0
+    user.locked_until = None
+
+
+# --- TOTP MFA recovery codes ---------------------------------------------------------------
+
+
+def _recovery_hash(code: str) -> str:
+    normalized = "".join(ch for ch in code.strip().lower() if ch.isalnum())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def generate_recovery_codes(user: models.User, count: int = 8) -> list[str]:
+    """Create single-use recovery codes, store only SHA-256 hashes, return plaintext once."""
+    plain: list[str] = []
+    entries: list[dict] = []
+    for _ in range(count):
+        raw = secrets.token_hex(5).upper()  # 10 hex chars
+        code = f"{raw[:5]}-{raw[5:]}"
+        plain.append(code)
+        entries.append({"hash": _recovery_hash(code), "used": False})
+    user.recovery_codes = entries
+    return plain
+
+
+def consume_recovery_code(user: models.User, code: str) -> bool:
+    """Mark a matching unused recovery code as used. Returns True on success."""
+    if not code or not user.recovery_codes:
+        return False
+    candidate = _recovery_hash(code)
+    entries = [dict(e) for e in user.recovery_codes if isinstance(e, dict)]
+    for entry in entries:
+        if not entry.get("used") and hmac.compare_digest(str(entry.get("hash", "")), candidate):
+            entry["used"] = True
+            user.recovery_codes = entries  # reassign so SQLAlchemy persists the JSON change
+            return True
+    return False
+
+
+def clear_mfa(user: models.User) -> None:
+    user.totp_secret = None
+    user.totp_enabled = False
+    user.recovery_codes = []
 
 
 def create_session(db: Session, user: models.User, *, ttl_hours: int,

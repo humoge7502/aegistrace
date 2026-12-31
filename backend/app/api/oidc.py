@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.api.common import audit_record
-from backend.app.api.deps import get_db
+from backend.app.api.deps import get_db, login_rate_ok
 from backend.app.core import entitlements, oidc
 from backend.app.domain import models
 from backend.app.domain.enums import AuthProvider, Role, UserStatus
@@ -88,11 +88,7 @@ def _jwks(request: Request, settings) -> dict:
 
 
 def _login_limited(request: Request) -> bool:
-    limiter = getattr(request.app.state, "login_limiter", None)
-    if limiter is None:
-        return True
-    host = getattr(getattr(request, "client", None), "host", None) or "unknown"
-    return limiter.allow(f"login:{host}")
+    return login_rate_ok(request)
 
 
 @router.get("/auth/oidc/config", tags=["identity"])

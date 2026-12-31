@@ -106,6 +106,7 @@ out (ingestion queue, standalone workers) or extracted later.
 | `identity/service.py` | console users, scrypt password auth, server-side sessions (create/resolve/revoke) |
 | `core/passwords.py` | scrypt password hashing/verification (stdlib) |
 | `core/oidc.py` | OIDC discovery/JWKS, PKCE, RS256/ES256 ID-token verification, code exchange |
+| `core/totp.py` | RFC 6238 TOTP generation/verification and otpauth:// provisioning URIs (stdlib) |
 | `maintenance/retention.py` | retention pruning + erasure workflows |
 | `api/v1.py` | core REST routes |
 | `api/security.py`, `evidence.py`, `investigations.py`, `admin.py` | domain routers |

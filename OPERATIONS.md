@@ -102,6 +102,15 @@ Back up the key directory separately from the database, restrict filesystem acce
   `_AUTO_PROVISION`, `_DEFAULT_ROLE`. The tenant must be on the Enterprise plan (the
   callback returns 402 otherwise). Discovery/JWKS are cached 5 minutes per instance.
   Verify first against your real IdP — only a local stub is covered by tests.
+- MFA: a signed-in user enables TOTP under Administration → My security (or via
+  `/auth/me/mfa/*`). Sign-ins then need a TOTP or one of the recovery codes. Lost device
+  with no recovery code: an admin password reset does **not** disable MFA — you must
+  re-enroll the user after clearing MFA (user must disable with password while signed in,
+  or re-create the user). Planned: admin reset-MFA endpoint.
+- Lockout: `AEGISTRACE_LOGIN_MAX_FAILURES` (8) failures → locked for
+  `AEGISTRACE_LOGIN_LOCKOUT_MINUTES` (15). An admin password reset lifts the lockout.
+- Retention also deletes sessions expired >30 days ago and expired OIDC states; see
+  `deleted_sessions_total` / `expired_oidc_states` in the retention run result.
 
 ## 7. Upgrading
 
