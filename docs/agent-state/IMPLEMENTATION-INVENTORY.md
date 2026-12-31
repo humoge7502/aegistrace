@@ -169,3 +169,36 @@ approval, external chain anchoring, app-level at-rest encryption.
 **Counts after session:** 104 tests passing; 2 new benchmark suites committed; migration
 `d813ad131de1` with legacy-row upgrade + zero drift; docs set complete; frontend build + SSR
 smoke verified. Commits: `a67576e`, `08053d8`, docs commit on top.
+
+
+### 2026-12-31 — v0.3 governance, reporting, DSSE & platform hardening session (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.3-REPORT.md`; self-review: `V0.3-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- Two-person approvals (governance): payload-hash-bound requests, second-admin decision,
+  single-use consumption, guards on erase / API-key revoke+rotate / signing-key
+  rotate+revoke / policy update / retention enforcement; console approvals queue.
+- Plan switch hook + real `compliance_reports` entitlement gating.
+- Compliance report (JSON + markdown), AI-component inventory, CycloneDX 1.5 ML-BOM,
+  usage CSV export; Reports & inventory console page.
+- DSSE envelopes for certificates + bundles; SDK verifier `verify_dsse_envelope` + CLI
+  `dsse`; signed release manifest script (`scripts/sign_release.py`).
+- Optional AI-assisted investigation summary (opt-in OpenAI-compatible, grounded, labelled,
+  tenant-scoped, audited, operator role); console section on investigation detail.
+- DB-backed shared rate limiter (`RATE_LIMIT_BACKEND=db`); W3C traceparent + X-Request-ID
+  headers; structured access log + optional JSON logging.
+- Backup/restore/verify tool + automated SQLite restore drill test.
+- Hardening test batch (malformed input, traversal/injection-shaped params, role matrix).
+- Integrations console page (honest stub/live status + observed agent health).
+
+Moved to **B (implemented, verification partial)**: SQLite restore drill verified;
+PostgreSQL restore drill + load still pending. AI summary verified against a local stub
+provider only (live model behaviour unverified).
+
+Still **E/F (roadmap)**: SSO/OIDC + users, approval expiry, KMS/HSM, Sigstore keyless,
+WORM anchoring, TEE/host attestation, per-event replay nonces, OTel export, TS SDK,
+scheduled report delivery, container digests in release manifest, independent audit.
+
+**Counts after session:** 128 backend tests; migration `48b4a4b4fc8f` (zero drift);
+E2E 19/19; SBOM regenerated at 0.3.0; release manifest signed (DSSE).

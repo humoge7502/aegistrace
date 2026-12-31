@@ -181,6 +181,8 @@ def build_evidence_bundle(session: Session, tenant_id: uuid.UUID, execution: mod
     }
     signature = sign_bytes(key, canonical_json(statement))
     key_row = key_service.active_key_row(session)
+    from backend.app.core.crypto import DSSE_PAYLOAD_TYPE_INTOTO, dsse_envelope, dsse_sign
+    stmt_bytes = canonical_json(statement)
     return {
         **core,
         "bundle_sha256": bundle_sha256,
@@ -196,5 +198,7 @@ def build_evidence_bundle(session: Session, tenant_id: uuid.UUID, execution: mod
             "signature": signature,
             "alg": "ed25519",
             "key_id": key_id,
+            "dsse": dsse_envelope(DSSE_PAYLOAD_TYPE_INTOTO, stmt_bytes,
+                                  dsse_sign(key, DSSE_PAYLOAD_TYPE_INTOTO, stmt_bytes), key_id),
         },
     }

@@ -65,10 +65,21 @@ with `[REDACTED]`, and content keys are hashed unless content is explicitly allo
 
 ## 6. AI-assisted investigation
 
-v0.2's investigation reports are **deterministic templates over stored evidence** — no LLM
-is called, nothing is invented, and there is no cross-tenant retrieval path. A future
-AI-assisted layer must remain grounded in evidence, label generated text, and enforce tenant
-scope at the query layer.
+The deterministic investigation report remains the record — template-generated over stored
+evidence, no LLM, nothing invented, no cross-tenant retrieval path.
+
+v0.3 adds an **optional** AI summary (`POST /api/v1/investigations/{id}/ai-summary`):
+- **Disabled by default** — returns 409 unless an operator sets `AEGISTRACE_AI_SUMMARY_ENDPOINT`
+  and `AEGISTRACE_AI_SUMMARY_API_KEY`.
+- **Tenant-scoped input** — the caller resolves the tenant and passes only that tenant's
+  deterministic report; the AI module never queries the database.
+- **Minimised payload** — trimmed evidence view (timeline ≤ 80 events, outputs/certificates/
+  dependent components ≤ 20 each), no raw content beyond what the report already holds
+  (content is hashed unless the tenant opted in).
+- **Labelled output** — stored as `ai_generated: true` with model id, evidence refs and a
+  disclaimer that it is interpretation, not evidence; the call is audited.
+- **Data leaving the boundary** — calls the operator-configured OpenAI-compatible provider;
+  if you cannot send investigation data to a model provider, leave it unconfigured.
 
 ## 7. What is NOT claimed
 

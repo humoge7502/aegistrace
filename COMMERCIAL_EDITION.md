@@ -24,7 +24,8 @@ artificially crippled.
 | Investigation workspace | ✅ | ✅ | ✅ |
 | API keys max | 50 | 500 | unlimited |
 | Raw-event retention max | 365 days | 730 days | 3650 days |
-| Compliance reporting flag | ❌ | ✅ (flag only; report templates pending) | ✅ |
+| Compliance reporting (`GET /reports/compliance` JSON+markdown, gated 402 on community) | ❌ | ✅ | ✅ |
+| Two-person approvals | ✅ (opt-in setting) | ✅ | ✅ |
 | SSO / OIDC | ❌ | ❌ | ✅ (flag only; not implemented) |
 | Private deployment option | ❌ | ❌ | ✅ (flag only) |
 
@@ -33,10 +34,12 @@ Limits are enforced where implemented:
   `retention_days_max`.
 - `POST /api/v1/auth/keys` and key rotation return **402** when the key count exceeds
   `api_keys_max`.
+- `GET /api/v1/reports/compliance` returns **402** on the Community plan; the
+  `compliance_reports` feature flag is now the first gating feature (admin switches plans
+  via `POST /api/v1/admin/plan`, audited, no payment processing).
 
-Feature flags (`compliance_reports`, `sso`, `private_deployment`) are exposed so the
-billing/entitlement surface exists, but the corresponding features are roadmap items
-(`SECURITY_ROADMAP.md`), not implemented — do not sell them as available.
+Feature flags: `compliance_reports` now gates a real feature (Professional+); `sso` and
+`private_deployment` remain placeholders for roadmap work — do not sell them as available.
 
 ## What is NOT part of the commercial layer
 

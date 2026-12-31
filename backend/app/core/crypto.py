@@ -77,3 +77,33 @@ def verify_with_key(key: Ed25519PrivateKey, payload: bytes, signature_b64: str) 
         return True
     except (InvalidSignature, ValueError, TypeError):
         return False
+
+
+# --- DSSE (Dead Simple Signing Envelope) helpers ------------------------------
+# https://github.com/secure-systems-lab/dsse — PAE(payloadType, payload) is what is
+# signed for DSSE envelopes. in-toto statements use payloadType
+# "application/vnd.in-toto+json".
+
+DSSE_PAYLOAD_TYPE_INTOTO = "application/vnd.in-toto+json"
+
+
+def dsse_pae(payload_type: str, payload: bytes) -> bytes:
+    """Pre-Authentication Encoding: 'DSSEv1' SP len(type) SP type SP len(payload) SP payload."""
+    return (b"DSSEv1 " + str(len(payload_type)).encode("ascii") + b" " + payload_type.encode("utf-8")
+            + b" " + str(len(payload)).encode("ascii") + b" " + payload)
+
+
+def dsse_sign(key: Ed25519PrivateKey, payload_type: str, payload: bytes) -> str:
+    return sign_bytes(key, dsse_pae(payload_type, payload))
+
+
+def dsse_verify(public_pem: bytes, payload_type: str, payload: bytes, signature_b64: str) -> bool:
+    return verify_bytes(public_pem, dsse_pae(payload_type, payload), signature_b64)
+
+
+def dsse_envelope(payload_type: str, payload: bytes, signature_b64: str, key_id: str) -> dict:
+    return {
+        "payloadType": payload_type,
+        "payload": base64.b64encode(payload).decode("ascii"),
+        "signatures": [{"keyid": key_id, "sig": signature_b64}],
+    }

@@ -30,8 +30,22 @@ class Settings(BaseSettings):
     # --- privacy ---
     allow_content: bool = False  # when False, backend rejects events carrying raw content
 
-    # --- rate limiting (simple in-process token bucket; single-instance only) ---
+    # --- rate limiting (memory = in-process token bucket; db = shared fixed-window counters) ---
     rate_limit_per_minute: int = 600
+    rate_limit_backend: str = "memory"  # "memory" (single instance) or "db" (multi-instance safe)
+
+    # --- observability ---
+    log_json: bool = False      # JSON log lines with request_id/trace_id
+    log_requests: bool = True   # one structured access log line per request
+
+    # --- governance ---
+    require_approvals: bool = False  # two-person approval for high-risk admin actions (tenant setting overrides)
+
+    # --- AI-assisted investigation (optional; disabled unless endpoint + key are configured) ---
+    ai_summary_endpoint: str | None = None  # OpenAI-compatible base URL, e.g. https://api.openai.com/v1
+    ai_summary_api_key: str | None = None
+    ai_summary_model: str = "gpt-4o-mini"
+    ai_summary_timeout_seconds: float = 20.0
 
     # --- CORS ---
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]

@@ -1,5 +1,10 @@
 # Compliance & Governance Readiness
 
+> **v0.3 note:** compliance reports (`GET /api/v1/reports/compliance`, JSON/markdown),
+> CycloneDX 1.5 ML-BOM export and two-person approvals are implemented as *operational*
+> controls. They are self-attested outputs from the tenant's own telemetry and do **not**
+> constitute an audit, certification or legal compliance.
+>
 > **This is readiness material, not a compliance certification or legal advice.** No
 > independent audit, certification, DPIA or legal review has been performed for AegisTrace.
 > Do not market the product as "GDPR compliant", "SOC 2", "ISO 27001 certified" or similar
@@ -16,8 +21,8 @@
 | Art. 15/20 access & portability | execution passport + signed evidence bundle export | Implemented |
 | Art. 17 erasure | `DELETE /executions/{id}` (admin, audited, erasure-log recorded) | Implemented; incident payloads & backups not auto-scrubbed (documented) |
 | Art. 25 privacy by design | server-side sanitisation, content off by default | Implemented |
-| Art. 30 records of processing | audit log (hash-chained), usage counters | Partial — no formal ROPA template |
-| Art. 32 security of processing | API-key hashing, RBAC, tenant isolation, TLS-ready, encryption-at-rest via your volumes, audit trail, key rotation | Partial — no pen-test, no app-level encryption, no SSO |
+| Art. 30 records of processing | audit log (hash-chained), usage counters, compliance report | Partial — self-attested report exists; no formal ROPA template |
+| Art. 32 security of processing | API-key hashing, RBAC, tenant isolation, TLS-ready, encryption-at-rest via your volumes, audit trail, key rotation, two-person approvals, shared rate limiting option | Partial — no pen-test, no app-level encryption, no SSO |
 | Art. 33 breach notification | detections + chain verification + incident workflow assist detection | Process not defined by this repo |
 | Art. 28 processor agreements | self-hosted; no sub-processors by default | Customer's deployment responsibility |
 | International transfers | deployment-controlled; no third-party data flows | Customer's responsibility |
@@ -40,7 +45,7 @@
 | Control area | Current state |
 |---|---|
 | Logical access (CC6.1–6.3) | API keys hashed, roles, expiry/rotation/revocation, tenant scoping. Gap: no MFA/SSO, no per-user accounts, no formal access-review cadence |
-| Change management (CC8.1) | Git + CI gates (tests, benchmarks, migration drift, bandit, secret scan); no branch protection/approvals enforced in repo config |
+| Change management (CC8.1) | Git + CI gates (tests, benchmarks, migration drift, bandit, secret scan); product-side two-person approvals for high-risk admin actions; no branch protection/approvals enforced in repo config |
 | Risk assessment (CC3) | Threat model + audit findings docs; no annual risk assessment process |
 | Monitoring (CC7) | `/metrics`, `/healthz`, `/readyz`; no alerting stack shipped; no incident log process |
 | Encryption (CC6.7) | TLS-ready, hashing, Ed25519 signatures; at-rest encryption is infrastructure responsibility |

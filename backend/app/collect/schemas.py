@@ -91,6 +91,7 @@ class OrgSettingsIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     retention_days: int | None = Field(default=None, ge=1, le=3650)
     allow_content: bool | None = None
+    require_approvals: bool | None = None
 
 
 class PolicySimulationIn(BaseModel):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from backend.app.collect.schemas import (
 )
 from backend.app.domain import models
 from backend.app.domain.enums import InvestigationStatus, Severity
+from backend.app.investigations import ai as inv_ai
 from backend.app.investigations import service as inv_service
 
 router = APIRouter(prefix="/api/v1", tags=["investigations"])
@@ -148,3 +149,30 @@ def build_report(ident: str, db: Session = Depends(get_db), auth: dict = Depends
                  {"generated_at": report["generated_at"]})
     db.flush()
     return report
+
+
+@router.post("/investigations/{ident}/ai-summary", tags=["investigations"])
+def ai_summary(ident: str, request: Request, db: Session = Depends(get_db),
+               auth: dict = Depends(get_auth)):
+    """Optional AI-generated interpretation of the stored deterministic report.
+
+    Requires an explicitly configured OpenAI-compatible provider
+    (`AEGISTRACE_AI_SUMMARY_ENDPOINT` / `AEGISTRACE_AI_SUMMARY_API_KEY`); returns 409
+    otherwise. The output is labelled `ai_generated: true` and is interpretation, not
+    evidence. Only the tenant's own report view is sent to the model."""
+    require_role(auth, allowed=MUTATE_ROLES)
+    tenant_id = tenant_uuid(auth)
+    inv = _get_inv(db, tenant_id, ident)
+    report = inv.report or inv_service.build_report(db, tenant_id, inv)
+    try:
+        result = inv_ai.summarize_with_provider(request.app.state.settings, report)
+    except inv_ai.AiSummaryNotConfigured as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except inv_ai.AiSummaryProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    inv.ai_summary = result
+    inv.updated_at = models.utcnow()
+    audit_record(db, auth, "investigation.ai_summary", "investigation", str(inv.id),
+                 {"model": result["model"], "ai_generated": True})
+    db.flush()
+    return result

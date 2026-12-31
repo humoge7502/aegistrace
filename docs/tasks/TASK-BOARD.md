@@ -43,6 +43,20 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-111 | Final report + self-review + state updates | Docs | AT-110 | done | docs/reports/V0.2-REPORT.md, V0.2-REVIEW.md |
 | AT-112 | Playwright browser E2E (login, 11 pages, detection triage, investigation+note) + CI job | QA | AT-106 | done (17/17 local; CI job added) | frontend/tests/e2e.mjs, ci.yml e2e job |
 
+## v0.3.0 — governance, reporting, DSSE, hardening (2026-12-31)
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-120 | Two-person approvals (5 guarded action kinds, 202→decide→consume, audit) + console queue | Governance | AT-103 | done | governance/approvals.py, api/approvals.py, test_governance.py |
+| AT-121 | Plan switch hook + compliance_reports entitlement gating | Backend | AT-103 | done | POST /admin/plan, test_reports.py |
+| AT-122 | Compliance report (json+md), inventory, CycloneDX 1.5 ML-BOM, usage CSV | Reporting | AT-103 | done | reports/service.py, api/reports.py, test_reports.py |
+| AT-123 | DSSE envelopes (certs, bundles), SDK + CLI verify, release manifest signing | Evidence | AT-102 | done | core/crypto.py dsse_*, sdk verify, sign_release.py, test_platform.py, test_release_manifest.py |
+| AT-124 | Optional AI-assisted investigation summary (opt-in, grounded, labelled) | AI | AT-101 | done | investigations/ai.py, api/investigations.py, test_ai_summary.py |
+| AT-125 | Shared DB rate limiter; traceparent/request-id; structured + JSON logging | Platform | AT-016 | done | core/ratelimit.py, core/logging.py, main.py middleware, test_platform.py |
+| AT-126 | Backup/restore/verify tool + automated SQLite restore drill | Resilience | AT-102 | done | scripts/backup_restore.py, test_backup_restore.py |
+| AT-127 | Hardening test batch (malformed / traversal / role matrix) | Security | AT-030 | done | test_hardening.py |
+| AT-128 | Console: Reports & inventory, Integrations, Admin approvals/plan, AI summary section; E2E 19/19 | Frontend | AT-120..124 | done | frontend/app/app/{reports,integrations}, admin/investigation components, e2e.mjs |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -51,3 +65,6 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-6 (v0.2) Remote GitHub Actions run not yet observed; gates pass locally.
 - Q-7 (v0.2) Restore drill not executed; procedure in DISASTER_RECOVERY.md.
 - Q-8 (v0.2) Independent red-team review of detection fixtures/rules pending.
+- Q-9 (v0.3) Postgres restore drill + load test pending (SQLite drill verified).
+- Q-10 (v0.3) AI summary verified against local stub; live provider evaluation pending.
+- Q-11 (v0.3) Pending approval requests never expire; approvals bind to API keys until SSO.

@@ -14,6 +14,18 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.3 (added on top of v0.2)
+
+| Area | Capability |
+|---|---|
+| **Governance** | Two-person approvals for erasure, key revoke/rotate, signing-key rotate/revoke, policy updates and retention enforcement (202 + approval id → different admin decides → single-use consume) |
+| **Reporting** | Compliance report (JSON + markdown, gated to Professional/Enterprise), AI-component inventory, CycloneDX 1.5 ML-BOM export, usage CSV |
+| **Standards** | DSSE envelopes for certificates and evidence bundles (`aegistrace-verify dsse`), signed release manifest (in-toto + DSSE) |
+| **AI-assisted investigation** | Optional OpenAI-compatible summary of the deterministic report — disabled by default, labelled AI-generated, tenant-scoped, audited |
+| **Scale & observability** | Shared DB rate-limit backend for multi-instance deployments, W3C traceparent + request-id headers, structured JSON logging |
+| **Resilience** | `scripts/backup_restore.py` (SQLite hot backup, manifest digests, restore, `--verify-chains`) with an automated restore drill |
+| **Console** | Reports & inventory page, Integrations page (honest verification status + agent health), approvals/plan controls in Administration |
+
 ## What's in v0.2
 
 | Area | Capability |
@@ -66,15 +78,17 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.2-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.3-REPORT.md` · `docs/reports/V0.2-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.2.0)
+## Honest status (v0.3.0)
 
-**Verified in this repository:** 104 tests passing, AttackBench 14/14 + DetectionBench 12/12
+**Verified in this repository:** 128 tests passing, AttackBench 14/14 + DetectionBench 12/12
 with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
-offline bundle verification via CLI, frontend build + live SSR smoke of all console pages,
-and a Playwright browser E2E (17 checks: login, 11 pages, detection triage, investigation +
-note creation through the UI).
+offline bundle/DSSE verification via CLI, SQLite backup/restore drill with chain
+verification, frontend build + live SSR smoke of all console pages, and a Playwright
+browser E2E (19 checks: login, 13 pages, detection triage, investigation + note creation
+through the UI). Full v0.3 specifics: `docs/reports/V0.3-REPORT.md`; v0.2 baseline:
+`docs/reports/V0.2-REPORT.md`.
 
 **Not verified / not present:** live provider API calls (stub-verified only), Docker compose
 run (no daemon in build env), PostgreSQL load tests, independent penetration test or

@@ -98,9 +98,15 @@ out (ingestion queue, standalone workers) or extracted later.
 | `evidence/bundle.py` | signed evidence-bundle export |
 | `impact/service.py` | graph traversal, lineage, blast radius |
 | `investigations/service.py` | cases, notes, timeline, report generation |
+| `investigations/ai.py` | optional AI-assisted summary of the deterministic report (disabled unless configured; grounded, labelled) |
+| `governance/approvals.py` | two-person approvals: payload-hash-bound requests, second-admin decision, single-use consumption |
+| `reports/service.py` | compliance report (JSON/markdown), AI-component inventory, CycloneDX 1.5 ML-BOM, usage CSV |
+| `core/ratelimit.py` | shared fixed-window rate-limit counters (`rate_limit_counters`) for multi-instance deployments |
+| `core/logging.py` | W3C trace-context parsing, request/trace contextvars, JSON log formatter |
 | `maintenance/retention.py` | retention pruning + erasure workflows |
 | `api/v1.py` | core REST routes |
 | `api/security.py`, `evidence.py`, `investigations.py`, `admin.py` | domain routers |
+| `api/approvals.py`, `reports.py` | approvals + reporting/inventory routers |
 | `api/common.py`, `deps.py` | serializers, tenant lookups, auth, RBAC |
 
 ## 4. Data model (tables)

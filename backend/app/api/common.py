@@ -90,6 +90,10 @@ def certificate_dict(c: models.Certificate, include_statement: bool = False) -> 
     }
     if include_statement:
         d["statement"] = c.statement
+        from backend.app.certs import service as cert_service
+        env = cert_service.dsse_envelope_for(c)
+        if env is not None:
+            d["dsse_envelope"] = env
     return d
 
 

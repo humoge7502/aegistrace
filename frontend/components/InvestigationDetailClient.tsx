@@ -30,11 +30,21 @@ export type Report = {
   timeline: TimelineItem[];
 };
 
+export type AiSummary = {
+  ai_generated: boolean;
+  model: string;
+  generated_at: string;
+  summary: string;
+  evidence_refs: Record<string, unknown>;
+  disclaimer: string;
+};
+
 export type InvestigationDetail = {
   id: string; title: string; description: string; severity: string; status: string;
   root_component_id: string | null; created_by: string; created_at: string;
   updated_at: string; resolved_at: string | null; notes: InvestigationNote[];
   report: Report | Record<string, never>;
+  ai_summary?: AiSummary | null;
 };
 
 function hasReport(r: Report | Record<string, never>): r is Report {
@@ -52,6 +62,8 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
   const [inv, setInv] = useState(initial);
   const [notes, setNotes] = useState<InvestigationNote[]>(initial.notes);
   const [report, setReport] = useState<Report | Record<string, never>>(initial.report);
+  const [aiSummary, setAiSummary] = useState<AiSummary | null>(initial.ai_summary ?? null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>(initialTimeline);
   const [noteBody, setNoteBody] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +115,19 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
       if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "report failed"); return; }
       setReport(body);
       setTimeline(body.timeline ?? []);
+    } finally { setBusy(false); }
+  }
+
+  async function generateAiSummary() {
+    setBusy(true); setAiError(null);
+    try {
+      const res = await fetch(`/api/backend/investigations/${inv.id}/ai-summary`, { method: "POST" });
+      const body = await res.json();
+      if (!res.ok) {
+        setAiError(typeof body.detail === "string" ? body.detail : "AI summary failed");
+        return;
+      }
+      setAiSummary(body);
     } finally { setBusy(false); }
   }
 
@@ -245,6 +270,41 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
                   <JsonEvidence data={report} />
                 </div>
               </details>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
+          <h2 className="microlabel">AI-assisted summary (interpretation, not evidence)</h2>
+          <button disabled={busy} onClick={generateAiSummary}
+            className="rounded border border-accent/40 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold text-accent disabled:opacity-40">
+            {aiSummary ? "regenerate" : "generate AI summary"}
+          </button>
+        </header>
+        <div className="space-y-3 p-4">
+          {aiError ? <p role="alert" className="text-xs text-untrust">{aiError}</p> : null}
+          {!aiSummary ? (
+            <p className="text-xs text-ink-faint">
+              Optional: summarises the deterministic report above using a configured OpenAI-compatible
+              model. Disabled unless an operator configures <span className="mono">AEGISTRACE_AI_SUMMARY_ENDPOINT</span>{" "}
+              and <span className="mono">AEGISTRACE_AI_SUMMARY_API_KEY</span>. Only this tenant&apos;s report
+              view is sent to the model; the result is labelled AI-generated and stored alongside the report.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                <span className="rounded border border-degraded/40 bg-degraded/10 px-1.5 py-0.5 font-semibold text-degraded">
+                  AI-generated
+                </span>
+                <span className="mono text-ink-faint">model {aiSummary.model}</span>
+                <span className="text-ink-faint">{fmtDate(aiSummary.generated_at)}</span>
+              </div>
+              <pre className="mono whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-[11px] leading-relaxed text-ink-dim">
+                {aiSummary.summary}
+              </pre>
+              <p className="text-[10px] text-ink-faint">{aiSummary.disclaimer}</p>
             </>
           )}
         </div>

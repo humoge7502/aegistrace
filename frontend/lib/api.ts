@@ -42,3 +42,26 @@ export async function apiFetch<T>(
   }
   return res.json() as Promise<T>;
 }
+
+/** Fetch a text/plain or text/markdown resource from the backend (e.g. a report). */
+export async function apiFetchText(path: string): Promise<string> {
+  const key = await apiKeyOrNull();
+  if (!key) {
+    throw { status: 401, message: "not signed in" } as ApiError;
+  }
+  const res = await fetch(`${BACKEND_URL}${path}`, {
+    headers: { "X-API-Key": key },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = await res.json();
+      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body);
+    } catch {
+      /* keep statusText */
+    }
+    throw { status: res.status, message } as ApiError;
+  }
+  return res.text();
+}

@@ -162,6 +162,15 @@ class InvestigationStatus(StrEnum):
     RESOLVED = "resolved"
 
 
+class ApprovalStatus(StrEnum):
+    """Two-person approval workflow for high-risk administrative actions."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    CONSUMED = "consumed"  # approved action was executed exactly once
+
+
 class IngestJobStatus(StrEnum):
     QUEUED = "queued"
     PROCESSING = "processing"

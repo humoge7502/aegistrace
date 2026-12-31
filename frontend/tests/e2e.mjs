@@ -69,6 +69,8 @@ const pages = [
   ["/app/investigations", "Investigations"],
   ["/app/policies", "Policy Centre"],
   ["/app/evidence", "Evidence Centre"],
+  ["/app/reports", "Reports & inventory"],
+  ["/app/integrations", "Integrations"],
   ["/app/certificates", "AI Trust Certificates"],
   ["/app/incidents", "Incidents"],
   ["/app/attackbench", "AttackBench"],

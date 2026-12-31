@@ -6,8 +6,8 @@ Base URL: `http://<host>:8420`. All `/api/v1/*` endpoints (except `/keys/public`
 **Roles** — `admin` > `operator` > `agent` (ingest-only) and `viewer` (read-only):
 - read endpoints: admin, operator, viewer
 - ingest endpoints: admin, operator, agent
-- mutate endpoints (baselines, component trust, incidents, notes, investigations, feedback): admin, operator
-- admin endpoints (policies, API keys, org, keys rotate/revoke, audit, retention, erasure): admin
+- mutate endpoints (baselines, component trust, incidents, notes, investigations, feedback, AI summary): admin, operator
+- admin endpoints (policies, API keys, org, plan, keys rotate/revoke, audit, retention, erasure, approvals): admin
 
 OpenAPI schema is served at `/openapi.json` and Swagger UI at `/docs`.
 
@@ -61,8 +61,8 @@ Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.en
 | GET | `/api/v1/incidents` | read | Incidents with evidence (affected executions/outputs/certificates). |
 | POST | `/api/v1/incidents/{id}/actions` | admin, operator | `{action: contain\|recover\|resolve\|rerun_note, reason, new_digest?}`. |
 | GET | `/api/v1/certificates` | read | List certificates (serial, status, key_id, signature, ...). |
-| GET | `/api/v1/certificates/{serial}` | read | Certificate incl. in-toto statement. |
-| POST | `/api/v1/certificates/{serial}/verify` | read | `{valid, reason, status, statement}` — signature (registry key by key_id) + revocation status + subject fingerprint match. |
+| GET | `/api/v1/certificates/{serial}` | read | Certificate incl. in-toto statement; `dsse_envelope` when the DSSE signature is present. |
+| POST | `/api/v1/certificates/{serial}/verify` | read | `{valid, reason, status, statement, dsse_envelope}` — canonical signature + DSSE (PAE) signature when recorded + registry-key revocation status + subject fingerprint match. |
 
 ## Detections (Security Centre)
 
@@ -104,7 +104,32 @@ Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.en
 | PATCH | `/api/v1/investigations/{id}` | admin, operator | `{status?, description?, severity?}`; resolving stamps `resolved_at`. |
 | POST | `/api/v1/investigations/{id}/notes` | admin, operator | `{body}`. |
 | GET | `/api/v1/investigations/{id}/timeline` | read | Merged notes, exposure, detections, outputs, certificates, incidents. |
-| POST | `/api/v1/investigations/{id}/report` | read | Build/return deterministic report (stored on the investigation). |
+| POST | `/api/v1/investigations/{ident}/report` | read | Build/return deterministic report (stored on the investigation). |
+| POST | `/api/v1/investigations/{ident}/ai-summary` | admin, operator | Optional AI-generated interpretation of the stored report. **409** unless `AEGISTRACE_AI_SUMMARY_ENDPOINT` + API key are configured; **502** on provider failure. Returns `{ai_generated: true, model, summary, evidence_refs, disclaimer, ...}` and stores it in `investigation.ai_summary` (audited). |
+
+## Reports & inventory (v0.3)
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/reports/compliance?days=&format=json\|markdown` | read | Self-attested compliance report over stored telemetry. Requires `compliance_reports` entitlement (professional/enterprise; **402** on community). Includes usage totals, executions by trust state, detections, incidents, investigations, certificates, signing-key registry, chain verification, capabilities, limitations, disclaimer. |
+| GET | `/api/v1/inventory` | read | AI component inventory for the tenant (`kind`, `name`, `version`, digests, trust state). |
+| GET | `/api/v1/inventory/cyclonedx` | read | CycloneDX 1.5 export of the inventory (ML-BOM-style; typed components, SHA-256 hashes, `aegistrace:*` properties). |
+| GET | `/api/v1/usage/export?days=` | read | Daily usage counters as CSV attachment. |
+
+## Approvals (two-person control, v0.3)
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| POST | `/api/v1/approvals` | admin | Create (or reuse pending) approval request `{kind, payload, reason}`. Kinds: `execution.erase`, `key.revoke`, `key.rotate`, `signing_key.revoke`, `signing_key.rotate`, `policy.update`, `retention.run`. |
+| GET | `/api/v1/approvals?status=` | admin | List approval requests (pending/approved/rejected/consumed). |
+| GET | `/api/v1/approvals/{id}` | admin | Single request with payload hash and decision metadata. |
+| POST | `/api/v1/approvals/{id}/decide` | admin | `{approve: bool, note}`. The requesting key cannot decide its own request (422); decided requests cannot be changed. |
+
+**Enforcement:** when `require_approvals` is effective for the tenant, guarded endpoints
+(above kinds) execute directly only when called with `?approval_id=<approved-id>` matching
+the exact canonical payload hash; otherwise they return **202** with
+`detail: {approval_required: true, approval_id, kind, payload_hash}`. Approved ids are
+single-use (CONSUMED).
 
 ## Auth & administration
 
@@ -115,8 +140,9 @@ Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.en
 | GET | `/api/v1/auth/keys` | admin | List keys (never hashes or raw keys). |
 | POST | `/api/v1/auth/keys/{id}/rotate` | admin | New key same role/name; old revoked; `rotated_from` link. |
 | POST | `/api/v1/auth/keys/{id}/revoke` | admin | Query `reason=`. Cannot revoke the last active admin key (422). |
-| GET | `/api/v1/org` | read | Org name, plan, settings, effective values, limits, features. |
-| PUT | `/api/v1/org` | admin | `{name?, retention_days?, allow_content?}`; retention above plan limit → 402. |
+| GET | `/api/v1/org` | read | Org name, plan, settings, effective values (**incl. `require_approvals`**), limits, features. |
+| PUT | `/api/v1/org` | admin | `{name?, retention_days?, allow_content?, require_approvals?}`; retention above plan limit → 402. |
+| POST | `/api/v1/admin/plan` | admin | `{plan: community\|professional\|enterprise}` — billing-ready edition switch (audited as `org.plan`); unknown → 422. |
 | GET | `/api/v1/entitlements` | read | Plan limits + feature flags. |
 | GET | `/api/v1/usage` | read | Query `days≤366`: daily + total usage counters (`events_ingested`, `executions_started`, `outputs_produced`, `detections_created`, `certificates_issued`). |
 | POST | `/api/v1/admin/retention/run` | admin | Query `dry_run=true\|false`. Prunes raw events older than tenant retention; advances chain floor anchor; audited. |

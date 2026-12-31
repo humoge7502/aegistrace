@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator
 
@@ -13,25 +14,37 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select, text
 
 from backend.app.api import admin as admin_api
+from backend.app.api import approvals as approvals_api
 from backend.app.api import evidence as evidence_api
 from backend.app.api import investigations as investigations_api
+from backend.app.api import reports as reports_api
 from backend.app.api import security as security_api
 from backend.app.api.v1 import router as v1_router
 from backend.app.core.config import get_settings
 from backend.app.core.crypto import load_or_create_key, public_key_pem
 from backend.app.core.db import make_engine, make_session_factory
+from backend.app.core.logging import (
+    configure_logging,
+    format_traceparent,
+    parse_traceparent,
+    request_id_var,
+    span_id_var,
+    new_trace_context,
+    trace_id_var,
+)
 from backend.app.core.metrics import Metrics
 from backend.app.core.security import RateLimiter, generate_api_key, hash_api_key, key_prefix
 from backend.app.domain import models
 from backend.app.evidence import keys as key_service
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    configure_logging(settings.log_json, settings.log_level)
     if settings.database_url.startswith("sqlite:///"):
         db_path = settings.database_url.removeprefix("sqlite:///")
         import os
@@ -78,6 +91,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.models = models
     app.state.metrics = Metrics()
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+    app.state.rate_limit_backend = settings.rate_limit_backend
+    app.state.rate_limit_per_minute = settings.rate_limit_per_minute
     app.state.signing_key = load_or_create_key(settings.signing_key_path)
     app.state.public_key_pem = public_key_pem(app.state.signing_key)
     app.state.key_id = settings.key_id
@@ -127,11 +142,44 @@ def create_app() -> FastAPI:
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):
+        """W3C trace-context propagation, request ids and one access log line."""
+        parsed = parse_traceparent(request.headers.get("traceparent"))
+        trace_id, _parent_span = parsed if parsed else new_trace_context()
+        span_id = uuid.uuid4().hex[:16]
+        request_id = (request.headers.get("x-request-id") or uuid.uuid4().hex)[:64]
+        t_request = request_id_var.set(request_id)
+        t_trace = trace_id_var.set(trace_id)
+        t_span = span_id_var.set(span_id)
+        started = time.perf_counter()
+        response = None
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+        finally:
+            duration_ms = round((time.perf_counter() - started) * 1000, 2)
+            if getattr(settings, "log_requests", True) and request.url.path not in ("/healthz", "/readyz"):
+                logger.info("http_request", extra={"extra_fields": {
+                    "method": request.method, "path": request.url.path,
+                    "status": status_code, "duration_ms": duration_ms,
+                }})
+            request_id_var.reset(t_request)
+            trace_id_var.reset(t_trace)
+            span_id_var.reset(t_span)
+        if response is not None:
+            response.headers["X-Request-ID"] = request_id
+            response.headers["traceparent"] = format_traceparent(trace_id, span_id)
+        return response
+
     app.include_router(v1_router)
     app.include_router(security_api.router)
     app.include_router(evidence_api.router)
     app.include_router(investigations_api.router)
     app.include_router(admin_api.router)
+    app.include_router(approvals_api.router)
+    app.include_router(reports_api.router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> JSONResponse:

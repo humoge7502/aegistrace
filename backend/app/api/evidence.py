@@ -13,6 +13,7 @@ from backend.app.domain.enums import KeyStatus, Role
 from backend.app.evidence import bundle as bundle_service
 from backend.app.evidence import chain as chain_service
 from backend.app.evidence import keys as key_service
+from backend.app.governance import approvals as approval_service
 
 router = APIRouter(prefix="/api/v1", tags=["evidence"])
 
@@ -41,10 +42,15 @@ def list_keys(db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
 
 
 @router.post("/keys/rotate", tags=["evidence"])
-def rotate_key(request: Request, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+def rotate_key(request: Request, approval_id: str | None = None,
+               db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     """Retire the active signing key and activate a fresh one. Old certificates
     keep verifying (retired ≠ revoked)."""
     require_role(auth, minimum=Role.ADMIN)
+    active = key_service.active_key_row(db)
+    approval_service.guard(db, auth, request, "signing_key.rotate",
+                           {"action": "rotate", "from_key_id": active.key_id if active else None},
+                           approval_id=approval_id)
     settings = request.app.state.settings
     new_row = key_service.rotate_key(db, settings, actor=auth["key_name"])
     audit_record(db, auth, "signing_key.rotate", "signing_key", new_row.key_id,
@@ -55,7 +61,8 @@ def rotate_key(request: Request, db: Session = Depends(get_db), auth: dict = Dep
 
 
 @router.post("/keys/{key_id}/revoke", tags=["evidence"])
-def revoke_key(key_id: str, request: Request, reason: str = Body(default="", embed=True),
+def revoke_key(key_id: str, request: Request, approval_id: str | None = None,
+               reason: str = Body(default="", embed=True),
                db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     require_role(auth, minimum=Role.ADMIN)
     row = db.get(models.SigningKey, key_id)
@@ -66,6 +73,8 @@ def revoke_key(key_id: str, request: Request, reason: str = Body(default="", emb
     if row.status == KeyStatus.ACTIVE:
         raise HTTPException(status_code=422,
                             detail="rotate to a new active key before revoking this key")
+    approval_service.guard(db, auth, request, "signing_key.revoke", {"key_id": key_id},
+                           approval_id=approval_id, reason=reason)
     row = key_service.revoke_key(db, key_id, reason or "revoked by admin")
     audit_record(db, auth, "signing_key.revoke", "signing_key", key_id, {"reason": reason})
     db.flush()

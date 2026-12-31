@@ -32,6 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from backend.app.domain.enums import (
+    ApprovalStatus,
     CertStatus,
     ComponentKind,
     DetectionBasis,
@@ -74,7 +75,8 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     # plan boundary (billing-ready; no payment processing is wired in)
     plan: Mapped[str] = mapped_column(String(32), default="community")
-    # org settings: {"retention_days": int|None, "allow_content": bool|None}
+    # org settings: {"retention_days": int|None, "allow_content": bool|None,
+    #                "require_approvals": bool|None}
     settings: Mapped[dict] = mapped_column(JSON, default=dict)
     # per-tenant hash-chain heads (raw events, audit log)
     event_chain_seq: Mapped[int] = mapped_column(Integer, default=0)
@@ -367,6 +369,8 @@ class Certificate(Base):
     serial: Mapped[str] = mapped_column(String(40), unique=True, index=True)  # "ATC-<hex>"
     statement: Mapped[dict] = mapped_column(JSON)  # the in-toto statement (unsigned form)
     signature: Mapped[str] = mapped_column(String(200))  # base64 Ed25519 over canonical JSON
+    # DSSE (PAE) signature over the same statement payload; enables DSSE-envelope verification.
+    dsse_signature: Mapped[str | None] = mapped_column(String(200), nullable=True)
     alg: Mapped[str] = mapped_column(String(20), default="ed25519")
     key_id: Mapped[str] = mapped_column(String(80))
     status: Mapped[CertStatus] = mapped_column(Enum(CertStatus, native_enum=False), default=CertStatus.ACTIVE)
@@ -416,6 +420,8 @@ class Investigation(Base):
     root_component_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("components.id"), nullable=True)
     created_by: Mapped[str] = mapped_column(String(120), default="operator")
     report: Mapped[dict] = mapped_column(JSON, default=dict)
+    # optional AI-generated interpretation of the stored report: {summary, model, generated_at, ...}
+    ai_summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -502,6 +508,45 @@ class ErasureLog(Base):
     actor: Mapped[str] = mapped_column(String(120), default="admin")
     reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PendingAction(Base):
+    """Two-person approval request for a high-risk administrative action.
+
+    When `require_approvals` is enabled for a tenant, guarded endpoints refuse to
+    execute until a *different* admin key approves the exact payload (matched by
+    canonical payload hash). An approved request can be consumed exactly once.
+    """
+
+    __tablename__ = "pending_actions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(60), index=True)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    payload_hash: Mapped[str] = mapped_column(String(80))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    requested_by: Mapped[str] = mapped_column(String(120))
+    requested_by_key_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    status: Mapped[ApprovalStatus] = mapped_column(
+        Enum(ApprovalStatus, native_enum=False), default=ApprovalStatus.PENDING)
+    decided_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    decided_by_key_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    decision_note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RateLimitCounter(Base):
+    """Fixed-window rate-limit counters for multi-instance deployments
+    (`AEGISTRACE_RATE_LIMIT_BACKEND=db`). One row per subject per minute window."""
+
+    __tablename__ = "rate_limit_counters"
+
+    bucket: Mapped[str] = mapped_column(String(120), primary_key=True)
+    window_start: Mapped[int] = mapped_column(Integer, index=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class MetricSample(Base):

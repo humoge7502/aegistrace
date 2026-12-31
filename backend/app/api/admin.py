@@ -6,6 +6,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,7 @@ from backend.app.core.config import get_settings
 from backend.app.core.security import generate_api_key, hash_api_key, key_prefix
 from backend.app.domain import models
 from backend.app.domain.enums import Role
+from backend.app.governance import approvals as approval_service
 from backend.app.maintenance import retention as retention_service
 
 router = APIRouter(prefix="/api/v1", tags=["admin"])
@@ -56,7 +58,8 @@ def list_api_keys(db: Session = Depends(get_db), auth: dict = Depends(get_auth))
 
 
 @router.post("/auth/keys/{ident}/revoke", tags=["admin"])
-def revoke_api_key(ident: str, reason: str = "", db: Session = Depends(get_db),
+def revoke_api_key(ident: str, request: Request, approval_id: str | None = None,
+                   reason: str = "", db: Session = Depends(get_db),
                    auth: dict = Depends(get_auth)):
     require_role(auth, minimum=Role.ADMIN)
     tenant_id = tenant_uuid(auth)
@@ -70,6 +73,8 @@ def revoke_api_key(ident: str, reason: str = "", db: Session = Depends(get_db),
         return _key_dict(row)
     if row.role == Role.ADMIN and _active_admin_count(db, tenant_id) <= 1:
         raise HTTPException(status_code=422, detail="cannot revoke the last active admin key")
+    approval_service.guard(db, auth, request, "key.revoke", {"key_id": str(row.id)},
+                           approval_id=approval_id, reason=reason)
     row.revoked_at = models.utcnow()
     audit_record(db, auth, "auth.key.revoke", "api_key", str(row.id),
                  {"name": row.name, "reason": reason})
@@ -78,8 +83,8 @@ def revoke_api_key(ident: str, reason: str = "", db: Session = Depends(get_db),
 
 
 @router.post("/auth/keys/{ident}/rotate", tags=["admin"])
-def rotate_api_key(ident: str, request: Request, db: Session = Depends(get_db),
-                   auth: dict = Depends(get_auth)):
+def rotate_api_key(ident: str, request: Request, approval_id: str | None = None,
+                   db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     require_role(auth, minimum=Role.ADMIN)
     tenant_id = tenant_uuid(auth)
     try:
@@ -90,6 +95,8 @@ def rotate_api_key(ident: str, request: Request, db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="api key not found")
     if row.revoked_at is not None:
         raise HTTPException(status_code=422, detail="key is already revoked")
+    approval_service.guard(db, auth, request, "key.rotate", {"key_id": str(row.id)},
+                           approval_id=approval_id)
     tenant = db.get(models.Tenant, tenant_id)
     active_keys = len(db.execute(
         select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id,
@@ -127,6 +134,8 @@ def _org_dict(tenant: models.Tenant) -> dict:
             "retention_days": settings.get("retention_days") or get_settings().retention_days,
             "allow_content": settings.get("allow_content")
             if settings.get("allow_content") is not None else get_settings().allow_content,
+            "require_approvals": settings.get("require_approvals")
+            if settings.get("require_approvals") is not None else get_settings().require_approvals,
         },
         "limits": plan["limits"], "features": plan["features"],
         "created_at": iso(tenant.created_at),
@@ -165,6 +174,9 @@ def update_org(body: OrgSettingsIn, db: Session = Depends(get_db), auth: dict = 
     if body.allow_content is not None:
         settings["allow_content"] = body.allow_content
         changes["allow_content"] = body.allow_content
+    if body.require_approvals is not None:
+        settings["require_approvals"] = body.require_approvals
+        changes["require_approvals"] = body.require_approvals
     tenant.settings = settings
     audit_record(db, auth, "org.update", "tenant", str(tenant.id), changes)
     db.flush()
@@ -176,6 +188,29 @@ def get_entitlements(db: Session = Depends(get_db), auth: dict = Depends(get_aut
     require_role(auth, allowed=READ_ROLES)
     tenant = db.get(models.Tenant, tenant_uuid(auth))
     return entitlements.plan_for(tenant)
+
+
+class PlanIn(BaseModel):
+    plan: str = Field(min_length=2, max_length=32)
+
+
+@router.post("/admin/plan", tags=["admin"])
+def set_plan(body: PlanIn, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+    """Switch the tenant's edition/plan (billing-ready hook; no payment processing).
+    Admin-only, audited. Unknown plan names are rejected."""
+    require_role(auth, minimum=Role.ADMIN)
+    if body.plan not in entitlements.PLANS:
+        raise HTTPException(status_code=422,
+                            detail=f"unknown plan '{body.plan}' (available: {sorted(entitlements.PLANS)})")
+    tenant = db.get(models.Tenant, tenant_uuid(auth))
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="tenant not found")
+    previous = tenant.plan
+    tenant.plan = body.plan
+    audit_record(db, auth, "org.plan", "tenant", str(tenant.id),
+                 {"from": previous, "to": body.plan})
+    db.flush()
+    return _org_dict(tenant)
 
 
 @router.get("/usage", tags=["admin"])
@@ -191,9 +226,12 @@ def get_usage(days: int = 30, db: Session = Depends(get_db), auth: dict = Depend
 
 
 @router.post("/admin/retention/run", tags=["admin"])
-def run_retention(dry_run: bool = False, db: Session = Depends(get_db),
-                  auth: dict = Depends(get_auth)):
+def run_retention(request: Request, dry_run: bool = False, approval_id: str | None = None,
+                  db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     require_role(auth, minimum=Role.ADMIN)
+    if not dry_run:
+        approval_service.guard(db, auth, request, "retention.run", {"mode": "retention"},
+                               approval_id=approval_id, reason="retention enforcement")
     result = retention_service.run_retention(db, tenant_id=tenant_uuid(auth),
                                              dry_run=dry_run, actor=auth["key_name"])
     audit_record(db, auth, "retention.run", "tenant", str(tenant_uuid(auth)),
@@ -204,6 +242,7 @@ def run_retention(dry_run: bool = False, db: Session = Depends(get_db),
 
 @router.delete("/executions/{ident}", tags=["admin"])
 def erase_execution(ident: str, request: Request, reason: str = "",
+                    approval_id: str | None = None,
                     db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     """Irreversible erasure of one execution (GDPR/DPDP deletion request).
     Requires admin. Records an erasure log entry so chain verification knows the
@@ -211,6 +250,9 @@ def erase_execution(ident: str, request: Request, reason: str = "",
     require_role(auth, minimum=Role.ADMIN)
     tenant_id = tenant_uuid(auth)
     ex = get_execution(db, tenant_id, ident)
+    approval_service.guard(db, auth, request, "execution.erase",
+                           {"execution_external_id": ex.external_id},
+                           approval_id=approval_id, reason=reason)
     result = retention_service.erase_execution(db, tenant_id, ex,
                                                actor=auth["key_name"], reason=reason)
     request.app.state.metrics.bump("executions_erased", 1)

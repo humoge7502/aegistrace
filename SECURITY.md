@@ -41,11 +41,17 @@ denial-of-service by sheer bandwidth.
   isolation is covered by tests including the new endpoints (detections, evidence bundles,
   investigations, impact, key lifecycle).
 - **Cryptography**: Ed25519 (via `cryptography`) over canonical JSON (sorted keys, compact
-  separators, UTF-8). Certificates are in-toto Statement v1 documents. Private keys live on
-  disk (0600 best-effort on Windows) outside VCS and are never stored in the DB or returned
-  by the API. Key IDs are recorded on certificates; verification resolves the public key from
-  the registry (`signing_keys`). Rotation retires keys (old signatures verify); revocation
-  invalidates them.
+  separators, UTF-8). Certificates are in-toto Statement v1 documents and also carry a DSSE
+  (PAE) signature for DSSE-envelope verification (`aegistrace-verify dsse`). Private keys
+  live on disk (0600 best-effort on Windows) outside VCS and are never stored in the DB or
+  returned by the API. Key IDs are recorded on certificates; verification resolves the
+  public key from the registry (`signing_keys`). Rotation retires keys (old signatures
+  verify); revocation invalidates them.
+- **Governance**: high-risk admin actions (erasure, key revoke/rotate, signing-key
+  rotate/revoke, policy updates, retention enforcement) can require **two-person approval**
+  (`require_approvals`): a guarded call returns 202 with an approval id, a different admin
+  key decides, and execution requires the approved id bound to the exact payload hash
+  (single-use, audited).
 - **Hash chains**: raw provenance events and audit rows are hash-chained per tenant with a
   tenant-row head. Verification (`/api/v1/evidence/chain/verify`, `/api/v1/audit/verify`)
   recomputes the chain. Authorised deletions are explicit: retention advances a floor
@@ -53,10 +59,12 @@ denial-of-service by sheer bandwidth.
 - **Privacy**: content hashed by default (SDK + server-side re-sanitisation); secret
   patterns redacted on metadata; raw content only with explicit operator opt-in
   (`AEGISTRACE_ALLOW_CONTENT=true` or per-tenant `allow_content`). See `PRIVACY.md`.
-- **Abuse controls**: per-key token-bucket rate limit (in-process, single instance),
-  request body limits (`≤1000` events/batch, field lengths capped), parameter clamping
-  (`limit`, `offset`, `max_depth`), admin-gated metrics endpoint, security headers
-  (`nosniff`, `DENY`, `no-referrer`, `no-store`), CORS allow-list.
+- **Abuse controls**: per-key token bucket (in-process) or shared fixed-window counters
+  (`AEGISTRACE_RATE_LIMIT_BACKEND=db`, multi-instance safe; falls back to memory on counter
+  errors), request body limits (`≤1000` events/batch, field lengths capped), parameter
+  clamping (`limit`, `offset`, `max_depth`), admin-gated metrics endpoint, security headers
+  (`nosniff`, `DENY`, `no-referrer`, `no-store`), CORS allow-list, request-id and W3C
+  `traceparent` headers, structured access logging (optional JSON).
 - **Detection / trust**: deviations from the expected contract drive trust states; runtime
   detections are explicit heuristics (`basis` + `confidence`) and are alert-only unless the
   tenant policy enables `enforce_detections`.
@@ -71,14 +79,18 @@ denial-of-service by sheer bandwidth.
 3. Hash chains detect tampering by someone who can modify rows but not the tenant's chain
    head; an attacker with arbitrary write access to both is outside the model. Database
    backups/roles must enforce that separation for the guarantee to hold.
-4. The in-process rate limiter is per instance; multi-instance deployments should front the
-   API with a shared limiter/gateway.
+4. The in-process rate limiter is per instance by default; for multi-instance deployments
+   set `AEGISTRACE_RATE_LIMIT_BACKEND=db` (shared fixed-window counters) or front the API
+   with a shared gateway limiter.
 5. Provider/framework SDK integrations are stub-verified; live-provider paths are untested
    here (no credentials).
 6. Detection rules are indicators, not proof of attack; false positives are expected.
    Tune thresholds (`detection_min_confidence`) and use the feedback loop.
 7. No independent penetration test or certification has been performed. `docs/compliance/`
    describes readiness and what evidence exists; it is not a compliance certificate.
+8. The optional AI investigation summary calls an operator-configured model provider; its
+   output is interpretation, can be wrong, and is never treated as evidence (stored beside
+   the deterministic report with a disclaimer).
 
 ## Secrets handling
 

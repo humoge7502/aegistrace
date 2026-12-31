@@ -50,6 +50,9 @@ key rotation) — no feature is artificially removed.
 | SBOM | `docs/sbom/aegistrace.cdx.json` (CycloneDX 1.5, runtime closure) |
 | DPA / sub-processor list | Not drafted (no hosted service to process data) |
 | Security questionnaire responses | `docs/compliance/SECURITY_QUESTIONNAIRE.md` (honest answers incl. gaps) |
+| Compliance report (self-attested) | `GET /api/v1/reports/compliance` (JSON/markdown; Professional/Enterprise plan) |
+| AI component inventory / ML-BOM | `GET /api/v1/inventory`, `/api/v1/inventory/cyclonedx` (CycloneDX 1.5) |
+| Two-person approvals for high-risk actions | `require_approvals` setting + `/api/v1/approvals` (202 → second admin decides → single-use) |
 
 ## 6. Pilot deployment checklist
 
@@ -79,7 +82,7 @@ key rotation) — no feature is artificially removed.
 
 ## 8. Known enterprise gaps (plan around them)
 
-- No SSO/OIDC, no per-user accounts (API keys only).
+- No SSO/OIDC, no per-user accounts (API keys only). Approvals therefore bind to admin API keys, not named humans.
 - No HA topology or load-tested PostgreSQL numbers in this repo.
 - No independent audit/pen-test/SOC 2.
 - Host-level attestation (TEE) and Sigstore keyless signing are roadmap items.

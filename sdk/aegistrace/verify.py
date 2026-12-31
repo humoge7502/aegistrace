@@ -55,6 +55,67 @@ def verify_signature(statement: dict, signature_b64: str, public_pem) -> tuple[b
         return False, f"verification error: {type(exc).__name__}: {exc}"
 
 
+def dsse_pae(payload_type: str, payload: bytes) -> bytes:
+    return (b"DSSEv1 " + str(len(payload_type)).encode("ascii") + b" " + payload_type.encode("utf-8")
+            + b" " + str(len(payload)).encode("ascii") + b" " + payload)
+
+
+def verify_dsse_envelope(envelope: dict, public_pem) -> dict:
+    """Verify a DSSE envelope (payloadType + base64 payload + signatures) offline.
+
+    Returns {"valid", "checks", "payload", "payload_type", "reason"}. Signature is
+    verified over PAE(payloadType, payload) per the DSSE spec. `payload` (decoded
+    UTF-8 text) is returned so callers can parse the in-toto statement inside."""
+    checks: dict = {}
+    if not isinstance(envelope, dict):
+        return {"valid": False, "reason": "envelope must be a JSON object", "checks": {}}
+    ptype = envelope.get("payloadType")
+    payload_b64 = envelope.get("payload")
+    sigs = envelope.get("signatures")
+    if not isinstance(ptype, str) or not ptype or not isinstance(payload_b64, str) or not sigs:
+        return {"valid": False, "reason": "not a DSSE envelope (missing payloadType/payload/signatures)",
+                "checks": {}}
+    try:
+        payload = base64.b64decode(payload_b64, validate=True)
+    except Exception:
+        return {"valid": False, "reason": "envelope payload is not valid base64", "checks": {}}
+    pae = dsse_pae(ptype, payload)
+    from cryptography.exceptions import InvalidSignature
+    valid_sig = False
+    reason = "no valid signature"
+    try:
+        pub = _load_public_key(public_pem)
+    except Exception as exc:  # noqa: BLE001
+        return {"valid": False, "reason": f"bad public key: {type(exc).__name__}", "checks": {}}
+    for entry in sigs:
+        sig_b64 = entry.get("sig") if isinstance(entry, dict) else None
+        if not isinstance(sig_b64, str):
+            continue
+        try:
+            pub.verify(base64.b64decode(sig_b64), pae)
+            valid_sig = True
+            reason = "signature valid"
+            break
+        except InvalidSignature:
+            continue
+        except Exception:  # noqa: BLE001 - malformed sig = verification failure
+            continue
+    checks["dsse_signature_valid"] = valid_sig
+    try:
+        payload_text = payload.decode("utf-8")
+    except UnicodeDecodeError:
+        payload_text = None
+        checks["payload_utf8"] = False
+    return {
+        "valid": bool(valid_sig) and payload_text is not None,
+        "reason": reason,
+        "checks": checks,
+        "payloadType": ptype,
+        "payload": payload_text,
+        "keyids": [e.get("keyid") for e in sigs if isinstance(e, dict)],
+    }
+
+
 def verify_certificate_document(cert: dict, public_pem=None,
                                 execution_fingerprint: str | None = None) -> dict:
     """Verify an AI Trust Certificate document (in-toto Statement + signature)."""
@@ -76,6 +137,16 @@ def verify_certificate_document(cert: dict, public_pem=None,
                 "checks": {}}
     ok, reason = verify_signature(stmt, sig, pem)
     checks["signature_valid"] = ok
+    # DSSE envelope, when the document carries one (PAE signature over the statement)
+    env = cert.get("dsse_envelope")
+    if isinstance(env, dict):
+        dres = verify_dsse_envelope(env, pem)
+        checks["dsse_signature_valid"] = bool(dres["valid"])
+        try:
+            if json.loads(dres.get("payload") or "null") != stmt:
+                checks["dsse_payload_matches_statement"] = False
+        except json.JSONDecodeError:
+            checks["dsse_payload_matches_statement"] = False
     if cert.get("status") is not None:
         checks["status_active"] = cert.get("status") == "ACTIVE"
     if execution_fingerprint:
@@ -136,6 +207,16 @@ def verify_bundle(bundle: dict, public_pem=None) -> dict:
         checks["attestation_signature_valid"] = ok
         if not ok:
             errors.append(reason)
+
+    dsse = att.get("dsse")
+    if isinstance(dsse, dict) and pem is not None:
+        dres = verify_dsse_envelope(dsse, pem)
+        checks["attestation_dsse_signature_valid"] = bool(dres["valid"])
+        try:
+            checks["attestation_dsse_payload_matches_statement"] = (
+                json.loads(dres.get("payload") or "null") == stmt)
+        except json.JSONDecodeError:
+            checks["attestation_dsse_payload_matches_statement"] = False
 
     subject = (((stmt.get("subject") or [{}])[0]).get("digest") or {}).get("sha256")
     checks["attestation_subject_matches_bundle"] = subject == computed.removeprefix("sha256:")
@@ -201,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
     p_bundle = sub.add_parser("bundle", help="verify an evidence bundle JSON file")
     p_bundle.add_argument("file")
     p_bundle.add_argument("--public-key", help="PEM public key file (stronger than embedded key)")
+    p_dsse = sub.add_parser("dsse", help="verify a DSSE envelope JSON file (e.g. a release manifest)")
+    p_dsse.add_argument("file")
+    p_dsse.add_argument("--public-key", required=True, help="PEM public key file")
     args = parser.parse_args(argv)
 
     try:
@@ -212,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "certificate":
         result = verify_certificate_document(data, pem, args.fingerprint)
+    elif args.command == "dsse":
+        result = verify_dsse_envelope(data, pem)
     else:
         result = verify_bundle(data, pem)
     print(json.dumps(result, indent=2))

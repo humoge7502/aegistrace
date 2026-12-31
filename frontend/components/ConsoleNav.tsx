@@ -15,6 +15,8 @@ const NAV = [
   { href: "/app/investigations", label: "Investigations", glyph: "⌕" },
   { href: "/app/policies", label: "Policies", glyph: "§" },
   { href: "/app/evidence", label: "Evidence", glyph: "✓" },
+  { href: "/app/reports", label: "Reports & inventory", glyph: "▤" },
+  { href: "/app/integrations", label: "Integrations", glyph: "⇄" },
   { href: "/app/certificates", label: "Certificates", glyph: "▣" },
   { href: "/app/incidents", label: "Incidents", glyph: "▲" },
   { href: "/app/attackbench", label: "AttackBench", glyph: "◎" },

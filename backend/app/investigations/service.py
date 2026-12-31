@@ -33,6 +33,7 @@ def investigation_dict(inv: models.Investigation, notes: list[models.Investigati
     }
     if include_report:
         d["report"] = inv.report or {}
+        d["ai_summary"] = inv.ai_summary
     return d
 
 

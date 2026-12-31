@@ -9,6 +9,7 @@ const ALLOWED_ROOTS = new Set([
   "auth", "baselines", "executions",
   "detections", "security", "investigations", "keys", "org", "usage",
   "evidence", "graph", "impact", "ingest", "audit", "admin",
+  "approvals", "reports", "inventory",
 ]);
 
 async function proxy(req: Request, segments: string[], search: string) {

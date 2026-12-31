@@ -2,6 +2,77 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.3.0] — 2026-12-31
+
+### Added — enterprise governance
+- **Two-person approvals** for high-risk admin actions (`execution.erase`, `api-key
+  revoke/rotate`, `signing-key rotate/revoke`, `policy.update`, `retention.run` when
+  enforcing). Enable per tenant (`PUT /api/v1/org {"require_approvals": true}`, global
+  default `AEGISTRACE_REQUIRE_APPROVALS`). Guarded calls without an approved
+  `approval_id` return **202** with the approval request; a *different* admin key decides
+  (`POST /api/v1/approvals/{id}/decide`); approvals bind to the canonical payload hash and
+  are single-use (CONSUMED). Endpoints: `POST/GET /api/v1/approvals`,
+  `GET /api/v1/approvals/{id}`, `POST .../decide`. Admin console shows the pending queue.
+- **Plan switch hook** `POST /api/v1/admin/plan` (admin, audited) — billing-ready edition
+  switch (community/professional/enterprise) without payment processing.
+- **Compliance reports** `GET /api/v1/reports/compliance?days=&format=json|markdown`
+  (entitlement `compliance_reports` → professional/enterprise; 402 otherwise):
+  usage totals, executions by trust state, detections, incidents, investigations,
+  certificates, signing-key registry, chain verification at generation time, capabilities,
+  limitations and a self-attestation disclaimer.
+- **AI component inventory / ML-BOM** `GET /api/v1/inventory` and
+  `GET /api/v1/inventory/cyclonedx` (CycloneDX 1.5, typed components + SHA-256 hashes +
+  trust-state properties); **usage CSV export** `GET /api/v1/usage/export`.
+- Console: **Reports & inventory** page (report cards, markdown report, inventory table,
+  plan-gated upgrade notice) and **Integrations** page (SDK catalog with honest
+  stub-verified/live-unverified status + observed agent health from executions).
+
+### Added — evidence & supply-chain standards
+- **DSSE envelope support** (Dead Simple Signing Envelope, PAE): certificates record a
+  second DSSE signature over the in-toto statement and are exported with `dsse_envelope`
+  (`GET /api/v1/certificates/{serial}`, `/verify`); evidence bundles carry
+  `attestation.dsse`; SDK verifier verifies DSSE (`verify_dsse_envelope`) and the CLI adds
+  `aegistrace-verify dsse <envelope> --public-key <pem>`. Existing canonical-JSON
+  signatures and older certificates remain valid.
+- **Release manifest signing** `scripts/sign_release.py` — in-toto Statement v1 + DSSE over
+  a manifest of SBOM/benchmark artefact digests + commit id; verifiable offline with the CLI.
+- **Backup / restore / verify tooling** `scripts/backup_restore.py` (SQLite online backup,
+  manifest SHA-256, optional key-dir copy, restore with digest check, `--verify-chains`
+  integrity check) with an automated restore drill test.
+
+### Added — optional AI-assisted investigation
+- `POST /api/v1/investigations/{id}/ai-summary` — operator/admin only; disabled unless
+  `AEGISTRACE_AI_SUMMARY_ENDPOINT` (+ API key) is configured (409 otherwise). Sends only a
+  trimmed view of the tenant's own deterministic report to an OpenAI-compatible model;
+  output is labelled `ai_generated: true`, stored with evidence refs, audited, and framed as
+  interpretation, not evidence. Provider failures → 502. Console section on the
+  investigation detail page.
+
+### Added — platform hardening
+- **Shared DB rate-limit backend** (`AEGISTRACE_RATE_LIMIT_BACKEND=db`): fixed-window
+  counters in `rate_limit_counters` with atomic UPSERT, safe across instances; in-process
+  token bucket remains the default; falls back to memory on counter errors.
+- **Request & trace context**: W3C `traceparent` parsing/generation, `X-Request-ID`
+  propagation, one structured access log line per request, optional JSON logging
+  (`AEGISTRACE_LOG_JSON`), `core/logging.py` (`JsonFormatter`, contextvars).
+- **Hardening test batch** (`test_hardening.py`): malformed JSON/content-type, oversized
+  batches, unknown kinds, traversal/injection-shaped ids and query params, script-markup
+  stored as JSON, auth header edge cases, role denial matrix for admin surfaces.
+- Alembic migration `48b4a4b4fc8f` (pending_actions, rate_limit_counters, certificates.
+  dsse_signature, investigations.ai_summary); migration gate still zero-drift.
+
+### Changed
+- Version 0.3.0 (backend, SDK, console, SBOM generator).
+- Console proxy allow-list extended (`approvals`, `reports`, `inventory`).
+- Admin console: `require_approvals` toggle, plan selector, pending-approvals panel.
+- OpenAI-compatible AI summary config documented in `.env.example`.
+
+### Test results at 0.3.0
+- **128 backend tests pass** (104 from 0.2.0 + 24 new: governance 4, reports 3, AI summary 3,
+  platform 4, hardening 8, backup/restore 1, release manifest 1). See
+  `docs/reports/V0.3-REPORT.md`.
+- Browser E2E: 19/19 checks (13 console pages incl. Reports & Integrations).
+
 ## [0.2.0] — 2026-12-31
 
 ### Added — runtime detection engine

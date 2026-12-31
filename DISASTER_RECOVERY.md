@@ -18,6 +18,20 @@
 - **Verification**: restore to a staging host and run `GET /api/v1/evidence/chain/verify`,
   `pytest backend/tests -q`, and a clean `python demo/killer_demo.py` against the restored DB copy.
 
+## Backup tooling (SQLite path, v0.3)
+
+```bash
+# hot backup + manifest + optional key directory copy
+python scripts/backup_restore.py backup --db backend/data/aegistrace.db --out backups/ --keys-dir backend/keys
+# verify integrity, manifest digest and hash chains from the backup file
+python scripts/backup_restore.py verify --backup backups/aegistrace-<ts>.db --manifest backups/aegistrace-<ts>.manifest.json --verify-chains
+# restore into a new location (refuses on digest mismatch; --force to overwrite)
+python scripts/backup_restore.py restore --manifest backups/aegistrace-<ts>.manifest.json --target restored.db
+```
+The automated drill (`backend/tests/test_backup_restore.py`) covers: backup → erase execution
+→ verify chains from the backup → restore → erased row present → tamper detection → CLI.
+PostgreSQL still uses `pg_dump`/PITR; the drill there is PENDING.
+
 ## Restore procedure
 
 1. Provision the database: `createdb aegistrace`; restore dump/PITR to the target time.

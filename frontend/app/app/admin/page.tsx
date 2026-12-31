@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import { EmptyState } from "@/components/ui";
-import AdminClient, { type ApiKeyRow, type AuditRow, type OrgInfo, type UsageInfo } from "@/components/AdminClient";
+import AdminClient, { type ApiKeyRow, type ApprovalRow, type AuditRow, type OrgInfo, type UsageInfo } from "@/components/AdminClient";
 
 export default async function AdminPage() {
   let org: OrgInfo;
@@ -21,16 +21,20 @@ export default async function AdminPage() {
   try {
     audit = await apiFetch<AuditRow[]>("/api/v1/audit?limit=30");
   } catch { /* non-admin roles cannot read audit */ }
+  let approvals: ApprovalRow[] = [];
+  try {
+    approvals = await apiFetch<ApprovalRow[]>("/api/v1/approvals?status=pending");
+  } catch { /* non-admin roles cannot list approvals */ }
 
   return (
     <div className="space-y-5">
       <header>
         <h1 className="text-xl font-bold tracking-tight">Administration</h1>
         <p className="mt-1 text-sm text-ink-dim">
-          Organisation settings, API-key lifecycle, usage metering, retention and the hash-chained audit trail.
+          Organisation settings, API-key lifecycle, usage metering, retention, approvals and the hash-chained audit trail.
         </p>
       </header>
-      <AdminClient org={org} keys={keys} usage={usage} audit={audit} />
+      <AdminClient org={org} keys={keys} usage={usage} audit={audit} approvals={approvals} />
     </div>
   );
 }

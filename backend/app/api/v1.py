@@ -55,6 +55,7 @@ from backend.app.domain.enums import (
     TrustState,
 )
 from backend.app.evidence import keys as key_service
+from backend.app.governance import approvals as approval_service
 from backend.app.impact import service as impact
 from backend.app.policy.engine import effective_rules, simulate as simulate_policy
 from backend.app.trust import engine as trust
@@ -569,6 +570,8 @@ def verify_certificate(serial: str, request: Request, db: Session = Depends(get_
         "valid": result.valid, "reason": result.reason, "serial": serial,
         "status": result.certificate.status.value if result.certificate else None,
         "statement": result.certificate.statement if result.certificate else None,
+        "dsse_envelope": (cert_service.dsse_envelope_for(result.certificate)
+                          if result.certificate else None),
     }
 
 
@@ -627,10 +630,14 @@ def _get_policy(db: Session, tenant_id: uuid.UUID, ident: str) -> models.Policy:
 
 
 @router.put("/policies/{ident}", tags=["policies"])
-def update_policy(ident: str, rules: dict, request: Request, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+def update_policy(ident: str, rules: dict, request: Request, approval_id: str | None = None,
+                  db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     require_role(auth, minimum=Role.ADMIN)
     pol = _get_policy(db, tenant_uuid(auth), ident)
     _validate_policy_rules(rules)
+    approval_service.guard(db, auth, request, "policy.update",
+                           {"policy_id": str(pol.id), "rules": rules},
+                           approval_id=approval_id, reason="policy update")
     pol.rules = rules
     next_rev = (db.execute(
         select(func.max(models.PolicyRevision.revision))

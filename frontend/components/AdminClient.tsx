@@ -13,10 +13,22 @@ export type ApiKeyRow = {
 export type OrgInfo = {
   id: string; name: string; plan: string; plan_name: string;
   settings: Record<string, unknown>;
-  effective: { retention_days: number; allow_content: boolean };
+  effective: { retention_days: number; allow_content: boolean; require_approvals: boolean };
   limits: Record<string, number | null>;
   features: Record<string, boolean>;
 };
+
+export type ApprovalRow = {
+  id: string; kind: string; payload: Record<string, unknown>; payload_hash: string;
+  reason: string; status: string; requested_by: string; decided_by: string | null;
+  decision_note: string; created_at: string | null;
+};
+
+const PLANS: { value: string; label: string }[] = [
+  { value: "community", label: "Community" },
+  { value: "professional", label: "Professional" },
+  { value: "enterprise", label: "Enterprise" },
+];
 
 export type UsageInfo = {
   days: number;
@@ -30,13 +42,16 @@ export type AuditRow = {
   created_at: string; chain_seq: number | null;
 };
 
-export default function AdminClient({ org: initialOrg, keys: initialKeys, usage, audit }: {
-  org: OrgInfo; keys: ApiKeyRow[]; usage: UsageInfo; audit: AuditRow[];
+export default function AdminClient({ org: initialOrg, keys: initialKeys, usage, audit, approvals: initialApprovals }: {
+  org: OrgInfo; keys: ApiKeyRow[]; usage: UsageInfo; audit: AuditRow[]; approvals: ApprovalRow[];
 }) {
   const [org, setOrg] = useState(initialOrg);
   const [orgName, setOrgName] = useState(initialOrg.name);
   const [retention, setRetention] = useState(initialOrg.effective.retention_days);
   const [allowContent, setAllowContent] = useState(initialOrg.effective.allow_content);
+  const [requireApprovals, setRequireApprovals] = useState(initialOrg.effective.require_approvals);
+  const [plan, setPlan] = useState(initialOrg.plan);
+  const [approvals, setApprovals] = useState(initialApprovals);
   const [keys, setKeys] = useState(initialKeys);
   const [keyName, setKeyName] = useState("");
   const [keyRole, setKeyRole] = useState("agent");
@@ -52,12 +67,41 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
     try {
       const res = await fetch("/api/backend/org", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: orgName, retention_days: retention, allow_content: allowContent }),
+        body: JSON.stringify({ name: orgName, retention_days: retention, allow_content: allowContent, require_approvals: requireApprovals }),
       });
       const body = await res.json();
       if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "save failed (admin role required)"); return; }
       setOrg(body);
       setMessage("Organisation settings saved.");
+    } finally { setBusy(false); }
+  }
+
+  async function switchPlan() {
+    setBusy(true); setError(null); setMessage(null);
+    try {
+      const res = await fetch("/api/backend/admin/plan", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "plan switch failed (admin role required)"); return; }
+      setOrg(body);
+      setPlan(body.plan);
+      setMessage(`Plan set to ${body.plan_name}. (Billing-ready switch; no payment processing is active.)`);
+    } finally { setBusy(false); }
+  }
+
+  async function decideApproval(id: string, approve: boolean) {
+    setBusy(true); setError(null); setMessage(null);
+    try {
+      const res = await fetch(`/api/backend/approvals/${id}/decide`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approve, note: "" }),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "decision failed"); return; }
+      setApprovals((as) => as.filter((a) => a.id !== id));
+      setMessage(`Approval ${approve ? "granted" : "rejected"}.`);
     } finally { setBusy(false); }
   }
 
@@ -148,6 +192,22 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
               <input type="checkbox" checked={allowContent} onChange={(e) => setAllowContent(e.target.checked)} />
               allow raw content capture (privacy opt-in; hashed by default)
             </label>
+            <label className="flex items-center gap-2 text-xs text-ink-dim">
+              <input type="checkbox" checked={requireApprovals} onChange={(e) => setRequireApprovals(e.target.checked)} />
+              require two-person approval for high-risk admin actions (erase, key revoke/rotate, signing-key rotate/revoke, policy update, retention enforcement)
+            </label>
+            <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-xs">
+              <span className="microlabel">plan</span>
+              <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan"
+                className="rounded border border-hairline bg-canvas px-2 py-1 text-xs">
+                {PLANS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+              <button type="button" disabled={busy || plan === org.plan} onClick={switchPlan}
+                className="rounded border border-hairline px-2.5 py-1 text-[11px] text-ink-dim hover:text-ink disabled:opacity-40">
+                switch plan
+              </button>
+              <span className="text-[10px] text-ink-faint">billing-ready switch · no payment processing</span>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <button disabled={busy} type="submit"
                 className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-canvas disabled:opacity-50">Save</button>
@@ -236,6 +296,45 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="border-b border-hairline px-4 py-2.5">
+          <h2 className="microlabel">Pending approvals · two-person control</h2>
+        </header>
+        <div className="space-y-2 p-4">
+          {approvals.length === 0 ? (
+            <p className="text-xs text-ink-faint">
+              No pending approval requests. With &quot;require two-person approval&quot; enabled, guarded
+              actions return 202 with an approval id; a different admin key approves or rejects it here.
+            </p>
+          ) : (
+            approvals.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-xs">
+                <span className="rounded border border-degraded/40 bg-degraded/10 px-1.5 py-0.5 text-[10px] font-semibold text-degraded">
+                  pending
+                </span>
+                <span className="mono text-accent">{a.kind}</span>
+                <span className="text-ink-faint">by {a.requested_by}</span>
+                <span className="mono text-[10px] text-ink-faint">{a.payload_hash.slice(0, 22)}…</span>
+                {a.reason ? <span className="text-ink-dim">— {a.reason}</span> : null}
+                <span className="ml-auto flex gap-1.5">
+                  <button disabled={busy} onClick={() => decideApproval(a.id, true)}
+                    className="rounded border border-trust/40 bg-trust/10 px-2 py-0.5 text-[10px] font-semibold text-trust disabled:opacity-40">
+                    approve
+                  </button>
+                  <button disabled={busy} onClick={() => decideApproval(a.id, false)}
+                    className="rounded border border-untrust/40 bg-untrust/10 px-2 py-0.5 text-[10px] font-semibold text-untrust disabled:opacity-40">
+                    reject
+                  </button>
+                </span>
+              </div>
+            ))
+          )}
+          <p className="text-[10px] text-ink-faint">
+            You cannot decide a request created with your own API key — the validator rejects self-approval.
+          </p>
         </div>
       </section>
 

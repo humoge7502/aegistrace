@@ -19,7 +19,15 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.core.crypto import canonical_json, sign_bytes, verify_bytes
+from backend.app.core.crypto import (
+    DSSE_PAYLOAD_TYPE_INTOTO,
+    canonical_json,
+    dsse_envelope,
+    dsse_sign,
+    dsse_verify,
+    sign_bytes,
+    verify_bytes,
+)
 from backend.app.core.security import redact_strings
 from backend.app.domain import models
 from backend.app.domain.enums import CertStatus, TrustState
@@ -79,13 +87,17 @@ def issue_certificate(
     tenant_name: str,
 ) -> models.Certificate:
     statement = build_statement(execution, trust_state, reason, evidence, tenant_name)
-    signature = sign_bytes(signing_key, canonical_json(statement))
+    statement_bytes = canonical_json(statement)
+    signature = sign_bytes(signing_key, statement_bytes)
+    # second, DSSE-flavoured signature (PAE) stored alongside; used for DSSE envelopes
+    dsse_sig = dsse_sign(signing_key, DSSE_PAYLOAD_TYPE_INTOTO, statement_bytes)
     cert = models.Certificate(
         tenant_id=tenant_id,
         execution_id=execution.id,
         serial="ATC-" + secrets.token_hex(8),
         statement=statement,
         signature=signature,
+        dsse_signature=dsse_sig,
         alg="ed25519",
         key_id=key_id,
         status=CertStatus.ACTIVE,
@@ -149,7 +161,22 @@ def verify_certificate(session: Session, tenant_id: uuid.UUID, serial: str,
         status=cert.status.value,
         execution_fingerprint=execution.fingerprint,
     )
+    if result.valid and cert.dsse_signature:
+        if not dsse_verify(verify_pem, DSSE_PAYLOAD_TYPE_INTOTO,
+                           canonical_json(cert.statement), cert.dsse_signature):
+            result.valid = False
+            result.reason = "DSSE signature verification FAILED (forged or tampered)"
     if not result.valid and cert.status == CertStatus.REVOKED:
         return VerificationResult(False, f"certificate REVOKED: {cert.revoked_reason}", cert)
     result.certificate = cert
     return result
+
+
+def dsse_envelope_for(cert: models.Certificate) -> dict | None:
+    """DSSE envelope for a stored certificate (payloadType application/vnd.in-toto+json).
+
+    Returns None for certificates issued before the DSSE signature was recorded."""
+    if not cert.dsse_signature:
+        return None
+    return dsse_envelope(DSSE_PAYLOAD_TYPE_INTOTO, canonical_json(cert.statement),
+                         cert.dsse_signature, cert.key_id)

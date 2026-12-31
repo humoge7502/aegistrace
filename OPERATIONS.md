@@ -10,6 +10,12 @@
 
 Counters emitted: `events_ingested`, `events_queued`, `components_compromised`,
 `api_keys_rotated`, `detection_feedback`, `executions_erased`.
+
+Every response carries `X-Request-ID` and a W3C `traceparent` (inbound traceparent is
+honoured). One structured access log line per request is emitted by the `aegistrace`
+logger (path excluded: `/healthz`, `/readyz`); set `AEGISTRACE_LOG_JSON=true` for JSON
+lines including `request_id`, `trace_id`, `span_id`, `method`, `path`, `status`,
+`duration_ms`. OTel export is still roadmap.
 Structured logging is intentionally minimal (stdlib logging, `aegistrace.*` loggers); wire to
 your collector via stdout. OpenTelemetry export is future work.
 
@@ -72,6 +78,10 @@ Back up the key directory separately from the database, restrict filesystem acce
 
 - Built-in limiter: token bucket per API key, in-process, refills `RATE_LIMIT_PER_MINUTE`
   (default 600/min), map capped at 10k buckets (clears at capacity — documented tradeoff).
+- Multi-instance: set `AEGISTRACE_RATE_LIMIT_BACKEND=db` for shared fixed-window counters
+  (`rate_limit_counters` table; one-minute windows, atomic UPSERT, old windows cleaned up).
+  The fixed window permits up to N requests per minute with no burst carry-over; it falls
+  back to the in-process limiter if the counter table errors.
 - Batch limits: max 1000 events per request; output `limit` caps at 200 (executions) /
   500 (lists); graph traversal depth caps at 10.
 - Measured local performance (SQLite, single process, see `docs/benchmarks/perf-results.json`):

@@ -10,11 +10,24 @@ from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.core.ratelimit import db_rate_limit_allow
 from backend.app.core.security import hash_api_key
 from backend.app.domain.enums import Role
 
 ROLE_ORDER = {Role.VIEWER: 0, Role.AGENT: 1, Role.OPERATOR: 2, Role.ADMIN: 3}
 LAST_USED_TOUCH_INTERVAL = timedelta(seconds=60)
+
+
+def _rate_limit_ok(request: Request, subject: str) -> bool:
+    """Token bucket by default; shared fixed-window counters when rate_limit_backend=db."""
+    if getattr(request.app.state, "rate_limit_backend", "memory") == "db":
+        try:
+            return db_rate_limit_allow(
+                request.app.state.session_factory, subject,
+                int(getattr(request.app.state, "rate_limit_per_minute", 600)))
+        except Exception:  # pragma: no cover - counter glitch must not lock out auth
+            pass
+    return request.app.state.rate_limiter.allow(subject)
 
 
 def _aware(dt: datetime) -> datetime:
@@ -47,8 +60,7 @@ def get_auth(
     if not key_raw:
         raise HTTPException(status_code=401, detail="missing API key")
 
-    limiter = request.app.state.rate_limiter
-    if not limiter.allow(hash_api_key(key_raw)[:16]):
+    if not _rate_limit_ok(request, hash_api_key(key_raw)[:16]):
         raise HTTPException(status_code=429, detail="rate limit exceeded")
 
     row = db.execute(

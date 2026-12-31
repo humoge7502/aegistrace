@@ -114,6 +114,7 @@ def send_email(to, body): ...
 pip install "aegistrace[verify]"
 aegistrace-verify certificate cert.json --public-key operator.pem --fingerprint sha256:...
 aegistrace-verify bundle bundle.json --public-key operator.pem
+aegistrace-verify dsse envelope.json --public-key operator.pem   # certificates, bundles, release manifests
 # or: python -m aegistrace.verify bundle bundle.json
 ```
 Exit codes: 0 valid, 1 invalid, 2 I/O error. Output is JSON with a `checks` map. Export a
