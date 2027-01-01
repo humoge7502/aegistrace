@@ -29,7 +29,7 @@ lint clean + production build (including `/app/graph`); DSSE offline verificatio
   (`certificates.dsse_signature`); signing-key registry (rotate=retire / revoke); per-tenant
   hash chains (raw events + audit) with floor anchor + erasure_log; signed evidence bundles
   with `attestation.dsse`; offline verifier CLI `aegistrace-verify certificate|bundle|dsse`.
-- Detection engine: `detect/rules.py` (AT-D001..D012) — alert-only unless policy
+- Detection engine: `detect/rules.py` (AT-D001..D014, v1.1.0) — alert-only unless policy
   `enforce_detections`.
 - Governance: `governance/approvals.py` + `api/approvals.py` — two-person approvals for
   `execution.erase`, `key.revoke/rotate`, `signing_key.revoke/rotate`, `policy.update`,

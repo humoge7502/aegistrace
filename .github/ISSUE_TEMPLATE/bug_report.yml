@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible defect in AegisTrace
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: "e.g. 0.9.0 (e535bebc)"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Exact commands, payloads or code snippet that reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs / output
+      description: Remove any secrets or personal data before pasting.
+      render: shell
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - backend API / ingestion
+        - detection engine
+        - provenance graph / impact
+        - evidence / certificates / verifier CLI
+        - Python SDK
+        - TypeScript SDK
+        - Next.js console
+        - deployment / Docker / CI
+        - other

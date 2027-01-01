@@ -1,4 +1,4 @@
-# AegisTrace Python SDK Guide (v0.2.0)
+# AegisTrace Python SDK Guide (v0.9.0)
 
 Package: `sdk/` → install with `pip install -e ./sdk` (add extras: `[openai]`,
 `[anthropic]`, `[verify]`). Requires Python ≥ 3.11. Only runtime dependency: `httpx`.

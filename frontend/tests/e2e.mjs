@@ -94,6 +94,7 @@ check("login redirects to /app", new URL(page.url()).pathname === "/app");
 const pages = [
   ["/app", "Trust overview"],
   ["/app/executions", "Executions"],
+  ["/app/graph", "Causal Provenance Explorer"],
   ["/app/components", "Components"],
   ["/app/security", "Security Centre"],
   ["/app/investigations", "Investigations"],

@@ -17,7 +17,7 @@ artificially crippled.
 | Price | Free (MIT self-host) | Not set (hypothesis) | Not set (hypothesis) |
 | Provenance, graph, baselines | ✅ | ✅ | ✅ |
 | Expected-vs-observed verification | ✅ | ✅ | ✅ |
-| Runtime detection engine (12 rules) | ✅ | ✅ | ✅ |
+| Runtime detection engine (14 rules) | ✅ | ✅ | ✅ |
 | Certificates + evidence bundles + offline verify | ✅ | ✅ | ✅ |
 | Signing-key rotation/revocation | ✅ | ✅ | ✅ |
 | Hash-chain verification | ✅ | ✅ | ✅ |

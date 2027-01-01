@@ -175,3 +175,28 @@ jobs:
       - run: npm run build
         env:
           AEGISTRACE_API_URL: http://127.0.0.1:8420
+
+  container-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend and frontend images
+        run: |
+          docker build -f deploy/Dockerfile.backend -t aegistrace-backend:ci .
+          docker build -f deploy/Dockerfile.frontend -t aegistrace-frontend:ci ./frontend
+      - name: Scan backend image (Trivy, HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: aegistrace-backend:ci
+          format: table
+          exit-code: "0"
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+      - name: Scan frontend image (Trivy, HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: aegistrace-frontend:ci
+          format: table
+          exit-code: "0"
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true

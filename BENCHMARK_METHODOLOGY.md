@@ -28,7 +28,7 @@ File: `benchmarks/attackbench/run_detection_bench.py` → `docs/benchmarks/detec
   benign false positive = *any* rule fires.
 - **Also recorded**: wall time to ingest+process the detection-triggering execution
   (`detection_processing_ms_median/max`; median ~27 ms, max ~60 ms on the dev machine).
-- **Latest committed result**: 12/12 attacks, 4/4 benign, P=R=Accuracy=1.0.
+- **Latest committed result**: 14/14 attacks, 4/4 benign, P=R=Accuracy=1.0.
 
 ## 3. Baseline comparison (capability-level ablation)
 

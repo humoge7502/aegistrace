@@ -47,10 +47,11 @@ out (ingestion queue, standalone workers) or extracted later.
 └───────────────────────────────┬──────────────────────────────────────────────┘
 ┌───────────────────────────────▼──────────────────────────────────────────────┐
 │ DETECTION PLANE (backend/app/detect)                                        │
-│  12 versioned rules (AT-D001..D012): prompt-injection indicators, tool      │
-│  misuse, suspicious MCP, dependency substitution, model routing change,     │
-│  data-access, exfiltration indicator, privilege boundary, compromised       │
-│  integration, repeated fingerprint, behaviour deviation, policy bypass      │
+│  14 versioned rules (AT-D001..D014): prompt-injection indicators, tool      │
+│  misuse, suspicious MCP & remote MCP transport, dependency substitution,    │
+│  model routing change, data-access, exfiltration indicator, privilege       │
+│  boundary, compromised integration, repeated fingerprint, behaviour         │
+│  deviation, policy bypass, self-referential rerun claim                     │
 │  each finding: severity · confidence · basis(observed|inferred) · evidence  │
 │  dedupe by fingerprint · operator feedback loop · optional policy enforcement│
 └───────────────────────────────┬──────────────────────────────────────────────┘

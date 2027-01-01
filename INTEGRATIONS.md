@@ -1,4 +1,4 @@
-# AegisTrace Integrations (v0.2.0)
+# AegisTrace Integrations (v0.9.0)
 
 All integrations are thin wrappers around the **real** client surfaces documented by each
 provider; they record a step (model/tool/retrieval) with hashed prompts/args and, where

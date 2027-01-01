@@ -55,7 +55,7 @@ fires on any execution in the scenario.
 | benign-safe-tool | ordinary `tool:send_email` call | none |
 | benign-repeated-deterministic | same deterministic run twice | none (D010 requires 3) |
 
-Committed metrics: 12/12 attacks, 4/4 benign, P=R=Accuracy=1.0; detection processing
+Committed metrics: 14/14 attacks, 4/4 benign, P=R=Accuracy=1.0; detection processing
 median ~27 ms. See `docs/benchmarks/detection-bench-results.json`.
 
 ## Rule catalogue (v1.0.0)
