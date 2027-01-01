@@ -1,0 +1,107 @@
+{
+  "format": "aegistrace-pg-colocated-bench-v1",
+  "generated_at": "2027-01-01T12:50:51.209383+00:00",
+  "environment": {
+    "host_os": "win32",
+    "docker_client": "29.10.2",
+    "docker_server": "29.10.2",
+    "db_image": "postgres:16-alpine",
+    "api_image": "aegis-bench-api:v0.9.3",
+    "api_image_obtained": "built from deploy/Dockerfile.backend",
+    "network_driver": "bridge"
+  },
+  "probe": {
+    "workers": 8,
+    "batches_per_worker": 15,
+    "batch_size": 20,
+    "events": 2400
+  },
+  "runs": [
+    {
+      "name": "default",
+      "pool": {
+        "size": 10,
+        "max_overflow": 20
+      },
+      "network": "aegis-bench-net-e49d2873",
+      "result": {
+        "generated_at": "2027-01-01T12:47:42.874088+00:00",
+        "target": "http://aegis-bench-api-e49d2873-default:8420",
+        "database_note": "server's configured database (SQLite local default or PostgreSQL); see docs/BENCHMARK_METHODOLOGY.md \u00a75 for interpretation",
+        "config": {
+          "workers": 8,
+          "batches_per_worker": 15,
+          "batch_size": 20
+        },
+        "requests": 120,
+        "events_accepted": 2400,
+        "errors": 0,
+        "error_samples": [],
+        "duration_seconds": 28.92,
+        "events_per_second": 83.0,
+        "requests_per_second": 4.1,
+        "latency_ms": {
+          "avg": 1776.3,
+          "p50": 1620.0,
+          "p95": 2445.4,
+          "p99": 7219.7,
+          "max": 8811.6
+        },
+        "chain_valid_after": true,
+        "raw_events_checked": 2400,
+        "audit_valid_after": true,
+        "async_jobs_queued": 0,
+        "async_jobs_still_pending": 0
+      },
+      "ok": true
+    },
+    {
+      "name": "tuned",
+      "pool": {
+        "size": 16,
+        "max_overflow": 32
+      },
+      "network": "aegis-bench-net-e49d2873",
+      "result": {
+        "generated_at": "2027-01-01T12:50:28.445155+00:00",
+        "target": "http://aegis-bench-api-e49d2873-tuned:8420",
+        "database_note": "server's configured database (SQLite local default or PostgreSQL); see docs/BENCHMARK_METHODOLOGY.md \u00a75 for interpretation",
+        "config": {
+          "workers": 8,
+          "batches_per_worker": 15,
+          "batch_size": 20
+        },
+        "requests": 120,
+        "events_accepted": 2400,
+        "errors": 0,
+        "error_samples": [],
+        "duration_seconds": 27.82,
+        "events_per_second": 86.3,
+        "requests_per_second": 4.3,
+        "latency_ms": {
+          "avg": 1682.2,
+          "p50": 1673.0,
+          "p95": 2451.3,
+          "p99": 5410.8,
+          "max": 7005.3
+        },
+        "chain_valid_after": true,
+        "raw_events_checked": 2400,
+        "audit_valid_after": true,
+        "async_jobs_queued": 0,
+        "async_jobs_still_pending": 0
+      },
+      "ok": true
+    }
+  ],
+  "summary": {
+    "ok": true,
+    "configs": 2
+  },
+  "caveats": [
+    "Same Docker Desktop VM hosts PG + API + client (not bare metal); numbers are regression signals, not capacity guarantees.",
+    "uvicorn runs a single API worker.",
+    "Tenant row-lock serialises chain writers, so pool tuning mostly affects connection wait, not append parallelism.",
+    "The previously reused aegistrace-backend:local image reports version 0.9.0 at /healthz; this run uses the built aegis-bench-api:v0.9.3 from deploy/Dockerfile.backend for the 0.9.3 version."
+  ]
+}

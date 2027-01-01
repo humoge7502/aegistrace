@@ -108,6 +108,25 @@ through Docker Desktop's port forward on Windows, and chain appends deliberately
 per tenant. No pool sizing, batching or co-located deployment was tuned. Treat this as a
 smoke-level consistency probe for PostgreSQL, not a performance benchmark.
 
+### 5c. Co-located PostgreSQL probe (v0.10)
+
+Same harness (`benchmarks/load_test.py`) against PostgreSQL 16 (`postgres:16-alpine`) with the API and load client co-located on one user-defined Docker network (no Windows host → Docker Desktop port forward), Alembic-migrated database, one-shot migration container, fresh database per run. Image: `aegis-bench-api:v0.9.3` built from `deploy/Dockerfile.backend` (the prebuilt `aegistrace-backend:local` reports version 0.9.0 at `/healthz`, so it was rebuilt rather than reused). Pool knobs set only via env (`AEGISTRACE_DB_POOL_SIZE`, `AEGISTRACE_DB_MAX_OVERFLOW`) — no backend/app code touched.
+
+| config | pool_size / max_overflow | duration | throughput | latency p50 / p95 / p99 | errors | chains valid |
+|---|---|---|---|---|---|---|
+| default | 10 / 20 | 28.92 s | 83.0 ev/s | 1.62 s / 2.45 s / 7.22 s | 0 | raw + audit valid (2,400 rows) |
+| tuned | 16 / 32 | 27.82 s | 86.3 ev/s | 1.67 s / 2.45 s / 5.41 s | 0 | raw + audit valid (2,400 rows) |
+
+vs v0.8 round-trip-bound (host → Docker PG via port forward): 88 ev/s, p50 ~1.0 s — co-location did not materially change throughput.
+
+**Interpretation:** both configs produce 0 errors and valid hash chains, confirming the tenant row-lock serialisation holds under concurrency on co-located PG16. Pool tuning (10/20 → 16/32) is within noise: 8 concurrent clients already fit the pool, and chain appends serialise per tenant, so the pool mainly affects connection wait, not append parallelism. Single-worker uvicorn and the Docker Desktop Linux VM (not bare metal) dominate; treat numbers as regression signals, not capacity guarantees.
+
+Results: `docs/benchmarks/pg-colocated-2027-01-01.json`. Reproduce:
+
+```bash
+export MSYS_NO_PATHCONV=1
+python benchmarks/pg_colocated_bench.py --api-image aegis-bench-api:v0.9.3 --api-key at_bench_admin_key_pgcoloc
+
 ## Threats to validity (apply to all three)
 
 1. **Fixture/detector co-authorship.** The same authors wrote scenarios and detectors; an
