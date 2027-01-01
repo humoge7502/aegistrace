@@ -126,7 +126,7 @@ export function ConsoleMobileBar({ role }: { role: string | null }) {
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Close navigation" : "Open navigation"}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline text-ink-dim"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-hairline text-ink-dim"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
               {open ? (
@@ -147,7 +147,7 @@ export function ConsoleMobileBar({ role }: { role: string | null }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm ${
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-3 text-sm ${
                   active ? "bg-accent/10 font-semibold text-accent" : "text-ink-dim"
                 }`}
               >

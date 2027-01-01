@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
-import { Card, SeverityBadge, TrustBadge } from "@/components/ui";
+import { Card, CopyableHash, SeverityBadge, TrustBadge } from "@/components/ui";
 import { fmtDate, shortDigest } from "@/lib/trust";
 import CertificateCard from "@/components/CertificateCard";
 import EvidenceExportButton from "@/components/EvidenceExportButton";
@@ -116,7 +116,9 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                   <span className="mono w-6 text-center text-xs text-ink-faint">{c.seq}</span>
                   <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-dim">{c.kind}</span>
                   <span className="mono truncate text-sm">{c.target}</span>
-                  <span className="mono ml-auto hidden text-[10px] text-ink-faint sm:block">{shortDigest(c.digest)}</span>
+                  <span className="mono hidden max-w-40 truncate text-[10px] text-ink-faint sm:block">
+                    <CopyableHash value={c.digest} short />
+                  </span>
                   <TrustBadge state={c.trust_state} small />
                 </li>
               ))}
@@ -189,7 +191,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
           </Card>
 
           <Card title="Execution fingerprint">
-            <p className="mono break-all text-xs text-ink-dim">{ex.fingerprint ?? "—"}</p>
+            <CopyableHash value={ex.fingerprint} />
             <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
               sha256 over the canonical ordered step signatures — the certificate subject.
             </p>

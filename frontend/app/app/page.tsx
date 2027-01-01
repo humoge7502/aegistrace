@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { apiFetch } from "@/lib/api";
 import { Card, EmptyState, SeverityBadge, StatTile, TrustBadge } from "@/components/ui";
-import { fmtDate } from "@/lib/trust";
+import { fmtDate, stateColor } from "@/lib/trust";
 
 type Overview = {
   executions_total: number;
@@ -56,17 +56,22 @@ export default async function OverviewPage() {
         <Card title="Executions by trust state">
           <div className="space-y-2">
             {STATE_ORDER.filter((s) => data.executions_by_trust_state[s]).length === 0 ? (
-              <p className="text-sm text-ink-faint">No executions yet — run the demo to populate.</p>
+              <EmptyState
+                title="No executions recorded yet"
+                hint="Send an instrumented run with the SDK or run the reproducible demo to populate the trust ledger."
+                action={<Link href="/app/integrations" className="text-xs text-accent hover:underline">View SDK setup →</Link>}
+              />
             ) : (
               STATE_ORDER.filter((s) => data.executions_by_trust_state[s]).map((state) => {
                 const count = data.executions_by_trust_state[state];
                 const pct = data.executions_total ? Math.round((count / data.executions_total) * 100) : 0;
                 return (
-                  <div key={state} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                    <div key={state} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                     <div className="min-w-0"><TrustBadge state={state} small /></div>
-                    <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2">
-                      <div className="h-full rounded-full bg-current opacity-60"
-                        style={{ width: `${pct}%`, color: "inherit" }}
+                    <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2"
+                         role="img" aria-label={`${state}: ${count} of ${data.executions_total} executions (${pct}%)`}>
+                      <div className="h-full rounded-full"
+                        style={{ width: `${pct}%`, backgroundColor: stateColor(state), opacity: 0.85 }}
                       />
                     </div>
                     <span className="mono w-10 text-left text-xs text-ink-dim tnum sm:text-right">{count}</span>
