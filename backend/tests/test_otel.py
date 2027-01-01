@@ -118,7 +118,7 @@ def _new_ids() -> tuple[str, str]:
     return uuid.uuid4().hex, uuid.uuid4().hex[:16]
 
 
-def _wait_until(predicate, timeout: float = 5.0, interval: float = 0.02) -> None:
+def _wait_until(predicate, timeout: float = 10.0, interval: float = 0.02) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():
@@ -129,6 +129,18 @@ def _wait_until(predicate, timeout: float = 5.0, interval: float = 0.02) -> None
 
 def _json_bodies(collector: CollectorState, path: str) -> list[dict[str, Any]]:
     return [json.loads(r["body"]) for r in collector.snapshot() if r["path"] == path]
+
+
+def _latest_requests_total(collector: CollectorState) -> float:
+    """aegistrace_http_requests_total from the most recent /v1/metrics export (0.0 if absent)."""
+    bodies = _json_bodies(collector, "/v1/metrics")
+    if not bodies:
+        return 0.0
+    by_name = {item["name"]: item for item in bodies[-1]["resourceMetrics"][0]
+               ["scopeMetrics"][0]["metrics"]}
+    point = by_name.get("aegistrace_http_requests_total", {}).get("sum", {}) \
+        .get("dataPoints") or [{}]
+    return float(point[0].get("asDouble", 0.0))
 
 
 def _provision_admin(app) -> str:
@@ -445,7 +457,14 @@ def test_end_to_end_metrics_and_traces_export(otel_app, collector):
     assert response.status_code == 200
     _version, trace_id, span_id, _flags = response.headers["traceparent"].split("-")
 
-    _wait_until(lambda: {"/v1/metrics", "/v1/traces"} <= set(collector.paths()))
+    # Wait for a flush that includes the post-request state: traces present AND the latest
+    # metrics export already reflecting both requests. Waiting only for the paths can race
+    # with the post-request metrics POST (the startup flush's 0.0 metrics body may still be
+    # the latest one observed) — reproduced on a loaded PostgreSQL run.
+    _wait_until(
+        lambda: {"/v1/metrics", "/v1/traces"} <= set(collector.paths())
+        and _latest_requests_total(collector) >= 2.0
+    )
     requests = collector.snapshot()
 
     # every export is OTLP/HTTP JSON with the configured collector headers
