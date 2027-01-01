@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
   "version": "0.10.0",
-  "updated_at": "2027-01-01T20:35:00+05:30",
+  "updated_at": "2027-01-01T21:05:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -227,6 +227,19 @@
     "started_at": "2027-01-01T18:40:00+05:30",
     "completed_at": "2027-01-01T20:35:00+05:30",
     "result": "3/3 cards merged into main (local); push/CI pending approval",
-    "concurrent_session_note": "another session committed console design pass 9d396ea on the team branch (same content as main c1c9a2c); integrator rebased onto main and ff-merged"
+    "concurrent_session_note": "another session committed console design pass 9d396ea on the team branch (same content as main c1c9a2c); integrator rebased onto main and ff-merged",
+    "merged_to_main": "a41ba9a (pushed to origin/main by concurrent session); local follow-ups 878c0a6, b428b3d pending push",
+    "commits": [
+      "d43dc48",
+      "431e6f8",
+      "a2bc8ba",
+      "ffa6bc2",
+      "6a88157",
+      "448cb25 (superseded manifest re-sign)",
+      "a41ba9a",
+      "878c0a6",
+      "b428b3d"
+    ],
+    "ci": "GitHub Actions CI for a41ba9a (53157798231) queued at handoff; local gates green"
   }
 }
