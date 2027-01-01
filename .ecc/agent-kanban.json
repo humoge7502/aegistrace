@@ -1,0 +1,153 @@
+{
+  "project": "AegisTrace",
+  "version": "0.9.3",
+  "updated_at": "2027-01-01T17:45:00+05:30",
+  "integrator": "coordinator",
+  "columns": ["backlog", "ready", "running", "review", "blocked", "merged", "archived"],
+  "cards": [
+    {
+      "id": "aegistrace-card-001",
+      "title": "v0.9.3 TOTP at-rest encryption + SDK integration tests + docs",
+      "owner": "swarm:sec-work + sdk-work + docs-work + coordinator",
+      "state": "merged",
+      "branch": "main",
+      "worktree": ".",
+      "acceptance": [
+        "TOTP secrets AES-256-GCM encrypted at rest with enc:v1 and legacy plaintext compatibility",
+        "PostgreSQL 16 VARCHAR(256) migration c9f4a1d7b2e3 applied and CI green",
+        "13 new SDK integration tests (Anthropic, Gemini, LiteLLM, LangChain, LlamaIndex, MCP, tools, RAG)",
+        "Project Factory docs: PRD, user stories, security review, compliance, dashboards, roadmap"
+      ],
+      "merge_gate": "187 backend tests + PG suite + ruff/bandit/semgrep/gitleaks/secret_scan/migration gate + CI 7/7 green",
+      "evidence": [
+        "commit e60a527, aff7e5c, 195ee27, 00479af",
+        "CI 53133386839 (7/7 green), 53135161741 (7/7 green)",
+        "docs/security/V0.9-SECURITY-REVIEW.md",
+        "docs/reports/V0.9-REPORT.md"
+      ],
+      "handoff": ".ecc/project-state.md"
+    },
+    {
+      "id": "aegistrace-card-002",
+      "title": "WebAuthn / passkeys second factor",
+      "owner": "unassigned (backend/security lane)",
+      "state": "backlog",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "Registration + authentication ceremony endpoints with challenge storage, origin/RP ID verification, credential counter replay guard",
+        "Console enrollment and login UI", "Unit + integration tests; feature-flag/entitlement default"
+      ],
+      "merge_gate": "tests + ruff/bandit + migration gate + CI green",
+      "evidence": [],
+      "handoff": "ROADMAP.md"
+    },
+    {
+      "id": "aegistrace-card-003",
+      "title": "SAML 2.0 + SCIM 2.0 user lifecycle",
+      "owner": "unassigned (backend/identity lane)",
+      "state": "backlog",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "SAML SP metadata/ACS with assertion signature validation",
+        "SCIM /Users + /Groups provisioning/deprovisioning with tenant scoping", "Stub-IdP tests"
+      ],
+      "merge_gate": "tests + security review + CI green",
+      "evidence": [],
+      "handoff": "ROADMAP.md"
+    },
+    {
+      "id": "aegistrace-card-004",
+      "title": "OpenTelemetry OTLP export (traces + metrics)",
+      "owner": "unassigned (platform/observability lane)",
+      "state": "backlog",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "Optional OTLP exporter configured via env; no-op when unset",
+        "HTTP/ingestion span + worker metrics; doc in OPERATIONS.md"
+      ],
+      "merge_gate": "tests + CI green",
+      "evidence": [],
+      "handoff": "ROADMAP.md"
+    },
+    {
+      "id": "aegistrace-card-005",
+      "title": "Pluggable signer: KMS / HSM / Sigstore keyless",
+      "owner": "unassigned (security/evidence lane)",
+      "state": "backlog",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "Signer interface with local Ed25519 + cloud KMS adapter boundary",
+        "Documented trust assumptions and verification path; no private key exposure"
+      ],
+      "merge_gate": "crypto tests + security review + CI green",
+      "evidence": [],
+      "handoff": "ROADMAP.md"
+    },
+    {
+      "id": "aegistrace-card-006",
+      "title": "PostgreSQL PITR / WAL-archive restore drill",
+      "owner": "unassigned (devops lane)",
+      "state": "backlog",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "WAL archiving + PITR procedure documented in DISASTER_RECOVERY.md",
+        "Repeatable drill script with manifest and chain verification"
+      ],
+      "merge_gate": "drill passes against local PG 16 container",
+      "evidence": [],
+      "handoff": "DISASTER_RECOVERY.md"
+    },
+    {
+      "id": "aegistrace-card-007",
+      "title": "Live provider credentials smoke tests (OpenAI/Anthropic/Gemini/Bedrock)",
+      "owner": "unassigned (needs founder-provided sandbox credentials)",
+      "state": "blocked",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "Env-gated live integration steps that skip without credentials",
+        "Recorded verification artifacts without committing secrets"
+      ],
+      "merge_gate": "live sandbox run with founder-approved credentials",
+      "blocker": "No provider credentials available in environment; requires founder authorization to provision sandbox keys",
+      "evidence": [],
+      "handoff": "INTEGRATIONS.md"
+    },
+    {
+      "id": "aegistrace-card-008",
+      "title": "Independent penetration test and compliance assessment",
+      "owner": "external auditor (founder procurement)",
+      "state": "blocked",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "Third-party pen test report with findings addressed",
+        "SOC 2 / ISO 27001 readiness evidence collected by independent assessor"
+      ],
+      "merge_gate": "independent auditor sign-off",
+      "blocker": "Requires external auditor engagement and founder approval (cost + contracting)",
+      "evidence": ["docs/security/V0.9-SECURITY-REVIEW.md (self-assessment only)"],
+      "handoff": "docs/compliance/GDPR_DPDP_SOC2_ISO.md"
+    },
+    {
+      "id": "aegistrace-card-009",
+      "title": "Tuned co-located PostgreSQL benchmark + pool sizing validation",
+      "owner": "unassigned (performance lane)",
+      "state": "ready",
+      "branch": null,
+      "worktree": null,
+      "acceptance": [
+        "Linux co-located PG 16 run with tuned pool/batching",
+        "Documented methodology/results in docs/benchmarks/ (honest caveats)"
+      ],
+      "merge_gate": "2,400-event probe 0 errors, chains valid, latency recorded",
+      "evidence": ["docs/benchmarks/load-results-postgres.json (round-trip-bound prior run)"],
+      "handoff": "BENCHMARK_METHODOLOGY.md"
+    }
+  ]
+}
