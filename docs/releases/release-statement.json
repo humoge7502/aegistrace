@@ -2,21 +2,21 @@
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [
     {
-      "name": "aegistrace@0.9.2",
+      "name": "aegistrace@0.9.3",
       "digest": {
-        "sha256": "5928f39b4bb430fd4647a2f7861948f9a4d33dd01e4e41b2b0c5eccdf1a49ef7"
+        "sha256": "c6f4c7dbd214a8390175226acf08eada2770669c2b74bd1a3cdc9cfcbd3dd036"
       }
     }
   ],
   "predicateType": "https://aegistrace.dev/attestations/release-manifest/v1",
   "predicate": {
-    "version": "0.9.2",
-    "commit": "82f302557cd7b0904cde7f2e6a0bf4d1b6a8a4aa",
-    "manifest_sha256": "sha256:5928f39b4bb430fd4647a2f7861948f9a4d33dd01e4e41b2b0c5eccdf1a49ef7",
+    "version": "0.9.3",
+    "commit": "15936a728aed1c39dd579ba5efcf5263434e6411",
+    "manifest_sha256": "sha256:c6f4c7dbd214a8390175226acf08eada2770669c2b74bd1a3cdc9cfcbd3dd036",
     "artefacts": [
       {
         "name": "docs/sbom/aegistrace.cdx.json",
-        "sha256": "sha256:9359960ce40011e1e3ee917a499a1faeec744ecd9cc5e70ddc9e19768a87cd32",
+        "sha256": "sha256:88ac0e924733fe565725a3fa8a8566c1424642271e7b409b60590fed86756869",
         "bytes": 16826
       },
       {
@@ -35,6 +35,6 @@
         "bytes": 840
       }
     ],
-    "generated_at": "2027-01-01T10:07:42.957056+00:00"
+    "generated_at": "2027-01-01T11:32:05.930510+00:00"
   }
 }

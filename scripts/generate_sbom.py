@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 DIRECT_RUNTIME = [
     "fastapi", "uvicorn", "sqlalchemy", "alembic", "pydantic", "pydantic-settings",
     "cryptography", "httpx", "structlog",

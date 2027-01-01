@@ -15,6 +15,7 @@ from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
 _instrumented: set[int] = set()
+_originals: dict[int, dict[str, object]] = {}
 
 
 def instrument(client) -> None:
@@ -26,6 +27,7 @@ def instrument(client) -> None:
 
     if hasattr(client, "converse"):
         original = client.converse
+        _originals.setdefault(key, {})["converse"] = original
 
         @functools.wraps(original)
         def converse_wrapper(*args, **kwargs):
@@ -48,6 +50,7 @@ def instrument(client) -> None:
 
     if hasattr(client, "invoke_model"):
         original_invoke = client.invoke_model
+        _originals.setdefault(key, {})["invoke_model"] = original_invoke
 
         @functools.wraps(original_invoke)
         def invoke_wrapper(*args, **kwargs):
@@ -68,3 +71,6 @@ def instrument(client) -> None:
 def uninstrument(client) -> None:
     with _lock:
         _instrumented.discard(id(client))
+        saved = _originals.pop(id(client), None)
+    for attr, original in (saved or {}).items():
+        setattr(client, attr, original)

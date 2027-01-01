@@ -15,6 +15,7 @@ from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
 _instrumented: set[int] = set()
+_originals: dict[int, object] = {}
 
 
 def instrument(client, deployment: str | None = None) -> None:
@@ -24,6 +25,7 @@ def instrument(client, deployment: str | None = None) -> None:
             return
         _instrumented.add(key)
     original = client.chat.completions.create
+    _originals[key] = original
 
     @functools.wraps(original)
     def wrapper(*args, **kwargs):
@@ -53,3 +55,6 @@ def instrument(client, deployment: str | None = None) -> None:
 def uninstrument(client) -> None:
     with _lock:
         _instrumented.discard(id(client))
+        original = _originals.pop(id(client), None)
+    if original is not None:
+        client.chat.completions.create = original

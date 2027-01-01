@@ -38,7 +38,7 @@ def _load_public_key(public_pem):
         public_pem = public_pem.encode("ascii")
     key = serialization.load_pem_public_key(public_pem)
     if not isinstance(key, Ed25519PublicKey):
-        raise ValueError("public key is not Ed25519")
+        raise TypeError("public key is not Ed25519")
     return key
 
 
@@ -77,7 +77,7 @@ def verify_dsse_envelope(envelope: dict, public_pem) -> dict:
                 "checks": {}}
     try:
         payload = base64.b64decode(payload_b64, validate=True)
-    except Exception:
+    except Exception:  # noqa: BLE001 - malformed input is a verification failure
         return {"valid": False, "reason": "envelope payload is not valid base64", "checks": {}}
     pae = dsse_pae(ptype, payload)
     from cryptography.exceptions import InvalidSignature
@@ -98,7 +98,7 @@ def verify_dsse_envelope(envelope: dict, public_pem) -> dict:
             break
         except InvalidSignature:
             continue
-        except Exception:  # noqa: BLE001 - malformed sig = verification failure
+        except Exception:  # noqa: BLE001, S112 - malformed sig = verification failure
             continue
     checks["dsse_signature_valid"] = valid_sig
     try:

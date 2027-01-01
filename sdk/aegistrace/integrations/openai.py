@@ -21,6 +21,7 @@ from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
 _instrumented: set[int] = set()
+_originals: dict[int, object] = {}
 
 
 def _build_meta(kwargs: dict, provider: str = "openai") -> tuple[str, dict]:
@@ -55,6 +56,7 @@ def instrument(client) -> None:
             return
         _instrumented.add(key)
     original = client.chat.completions.create
+    _originals[key] = original
 
     if inspect.iscoroutinefunction(original):
         @functools.wraps(original)
@@ -88,6 +90,9 @@ def instrument(client) -> None:
 
 
 def uninstrument(client) -> None:
-    """Test helper — allow re-instrumentation."""
+    """Test helper — restore the original method and allow re-instrumentation."""
     with _lock:
         _instrumented.discard(id(client))
+        original = _originals.pop(id(client), None)
+    if original is not None:
+        client.chat.completions.create = original

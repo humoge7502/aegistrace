@@ -320,3 +320,138 @@ def test_admin_mfa_reset_clears_mfa_sessions_and_lockout(client, provisioned):
     # viewer cannot reset MFA
     assert client.post(f"/api/v1/users/{user['id']}/mfa-reset",
                        headers={"X-API-Key": provisioned["viewer_key"]}).status_code == 403
+
+
+def test_totp_secret_encryption_roundtrip_and_tamper_fail_closed():
+    from backend.app.core.security import (
+        ENC_PREFIX,
+        SecretCryptoError,
+        decrypt_secret,
+        encrypt_secret,
+        is_encrypted_secret,
+    )
+
+    secret = totp.generate_secret()
+    enc1 = encrypt_secret(secret)
+    enc2 = encrypt_secret(secret)
+    assert enc1.startswith(ENC_PREFIX) and enc2.startswith(ENC_PREFIX)
+    assert enc1 != enc2  # random nonce per encryption
+    assert secret not in enc1
+    assert is_encrypted_secret(enc1) is True
+    assert decrypt_secret(enc1) == secret
+
+    # totp helpers transparently decrypt enc:v1 values
+    wrapped = totp.encrypt_secret(secret)
+    assert wrapped.startswith(ENC_PREFIX)
+    assert totp.decrypt_secret(wrapped) == secret
+    now = time.time()
+    code = totp.totp_code(secret, at_time=now)
+    assert totp.verify_totp(wrapped, code, at_time=now) is True
+    assert totp.verify_totp_step(wrapped, code, at_time=now) is not None
+
+    # tampered ciphertext fails closed (no exception, verification returns False/None)
+    tampered = enc1[:-4] + ("AAAA" if not enc1.endswith("AAAA") else "BBBB")
+    try:
+        decrypt_secret(tampered)
+        raise AssertionError("tampered ciphertext should not decrypt")
+    except SecretCryptoError:
+        pass
+    assert totp.decrypt_secret(tampered) is None
+    assert totp.verify_totp(tampered, code, at_time=now) is False
+    assert totp.verify_totp_step(tampered, code, at_time=now) is None
+
+
+def test_totp_legacy_plaintext_read_compatibility():
+    secret = totp.generate_secret()
+    now = time.time()
+    code = totp.totp_code(secret, at_time=now)
+    # legacy plaintext values pass through decrypt_secret unchanged and still verify
+    assert totp.decrypt_secret(secret) == secret
+    assert totp.verify_totp(secret, code, at_time=now) is True
+
+
+def test_totp_fallback_key_file_created_and_reused(client, test_env, monkeypatch):
+    from backend.app.core import security as sec
+
+    monkeypatch.delenv("AEGISTRACE_TOTP_ENCRYPTION_KEY", raising=False)
+    key_file = test_env / "totp.key"  # alongside the test signing key
+    key_file.unlink(missing_ok=True)
+    assert not key_file.exists()
+    k1 = sec.load_totp_encryption_key()
+    assert len(k1) == 32 and key_file.exists()
+    k2 = sec.load_totp_encryption_key()
+    assert k1 == k2  # persisted and reused
+
+    # explicit configured key takes precedence and round-trips
+    import base64
+    explicit = base64.b64encode(bytes(range(32))).decode("ascii")
+    key_b = sec._decode_b64_key(explicit)
+    token = sec.encrypt_secret("HELLO", key=key_b)
+    assert sec.decrypt_secret(token, key=key_b) == "HELLO"
+    try:
+        sec.decrypt_secret(token, key=k1)
+        raise AssertionError("wrong key must not decrypt")
+    except sec.SecretCryptoError:
+        pass
+
+
+def test_totp_secret_never_stored_plaintext_in_db(client, provisioned):
+    from backend.app.domain import models
+
+    _create_user(client, provisioned, email="enc.mfa@example.com",
+                 password="enc-mfa-strong-password")
+    password = "enc-mfa-strong-password"
+    token = _login(client, "enc.mfa@example.com", password).json()["session_token"]
+    hdr = {"X-API-Key": token}
+    secret = client.post("/api/v1/auth/me/mfa/enroll", headers=hdr).json()["secret"]
+
+    with client.app.state.session_factory() as db:
+        user = db.query(models.User).filter(models.User.email == "enc.mfa@example.com").one()
+        stored = user.totp_secret
+        assert stored is not None and stored.startswith("enc:v1:")
+        assert secret not in stored
+
+    r = client.post("/api/v1/auth/me/mfa/activate", headers=hdr,
+                    json={"code": totp.totp_code(secret)})
+    assert r.status_code == 200, r.text
+
+    with client.app.state.session_factory() as db:
+        user = db.query(models.User).filter(models.User.email == "enc.mfa@example.com").one()
+        assert user.totp_enabled is True
+        assert user.totp_secret.startswith("enc:v1:")
+        assert secret not in user.totp_secret
+
+    # login with the authenticator secret still works (decrypts transparently)
+    r = _login(client, "enc.mfa@example.com", password,
+               totp_code=totp.totp_code(secret))
+    assert r.status_code == 200, r.text
+
+
+def test_totp_legacy_plaintext_row_migrates_on_activate(client, provisioned):
+    from backend.app.domain import models
+
+    _create_user(client, provisioned, email="legacy.mfa@example.com",
+                 password="legacy-mfa-strong-password")
+    secret = totp.generate_secret()
+    # simulate a pre-encryption row by writing plaintext directly
+    with client.app.state.session_factory() as db:
+        user = db.query(models.User).filter(models.User.email == "legacy.mfa@example.com").one()
+        user.totp_secret = secret
+        user.totp_enabled = False
+        db.commit()
+
+    token = _login(client, "legacy.mfa@example.com", "legacy-mfa-strong-password").json()["session_token"]
+    hdr = {"X-API-Key": token}
+    r = client.post("/api/v1/auth/me/mfa/activate", headers=hdr,
+                    json={"code": totp.totp_code(secret)})
+    assert r.status_code == 200, r.text
+
+    with client.app.state.session_factory() as db:
+        user = db.query(models.User).filter(models.User.email == "legacy.mfa@example.com").one()
+        assert user.totp_enabled is True
+        assert user.totp_secret.startswith("enc:v1:")
+        assert secret not in user.totp_secret
+
+    r = _login(client, "legacy.mfa@example.com", "legacy-mfa-strong-password",
+               totp_code=totp.totp_code(secret))
+    assert r.status_code == 200, r.text

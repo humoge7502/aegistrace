@@ -8,13 +8,14 @@ import time
 import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import TracebackType
+from typing import Self
 
 from aegistrace.client import CollectorClient
 from aegistrace.redaction import document_refs, hash_content
 
-_current: ContextVar["RunContext | None"] = ContextVar("aegistrace_run", default=None)
+_current: ContextVar[RunContext | None] = ContextVar("aegistrace_run", default=None)
 
 _client: CollectorClient | None = None
 _agent_ref: str = "unknown-agent"
@@ -107,7 +108,7 @@ class RunContext:
             "execution_external_id": external_id or self.run_id,
             "event_id": uuid.uuid4().hex,
             "schema_version": "2",
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "payload": payload,
         })
 
@@ -224,7 +225,7 @@ def current_run() -> RunContext | None:
 
 
 def step(kind: str, target: str, digest: str | None = None, meta: dict | None = None,
-         version: str | None = None) -> "StepSpan":
+         version: str | None = None) -> StepSpan:
     """Record a step (sync or async context manager). Usage:
         with aegistrace.step("mcp", "mcp://crm", digest="sha256:..."):
             ...
@@ -253,7 +254,7 @@ class StepSpan:
         self._t0: float | None = None
         self.documents: list[dict] = []
 
-    def record_documents(self, documents: list) -> "StepSpan":
+    def record_documents(self, documents: list) -> StepSpan:
         self.documents = document_refs(documents)
         return self
 
@@ -270,7 +271,7 @@ class StepSpan:
         self._ctx.record_step(self.kind, self.target, digest=self.digest,
                               meta=meta or None, version=self.version, duration_ms=duration)
 
-    def __enter__(self) -> "StepSpan":
+    def __enter__(self) -> Self:
         self._ctx = _current.get()
         self._t0 = time.perf_counter()
         return self
@@ -279,7 +280,7 @@ class StepSpan:
         self._record(exc)
         return False
 
-    async def __aenter__(self) -> "StepSpan":
+    async def __aenter__(self) -> Self:
         self._ctx = _current.get()
         self._t0 = time.perf_counter()
         return self

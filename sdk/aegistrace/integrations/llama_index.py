@@ -75,4 +75,12 @@ class AegisTraceLlamaIndexHandler:
             meta["document_count"] = len(texts)
         if info["kind"] == "model":
             meta["response_hash"] = hash_content(str(payload.get("response") or payload.get("output") or ""))
+        exc = kwargs.get("exception") or payload.get("exception")
+        if isinstance(exc, type):
+            exc = exc()
+        if exc is not None:
+            meta["error_type"] = type(exc).__name__
+            meta["error_hash"] = hash_content(str(exc))
+        elif kwargs.get("error"):
+            meta["error_type"] = str(kwargs["error"])
         run.record_step(info["kind"], info["target"], meta=meta)

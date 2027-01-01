@@ -32,7 +32,16 @@ from aegistrace.context import (
 from aegistrace.decorators import trace
 
 __all__ = [
-    "CollectorClient", "RunContext", "child_run", "current_run", "get_client", "init",
-    "pin_prompt", "start_run", "step", "end_run", "trace",
+    "CollectorClient",
+    "RunContext",
+    "child_run",
+    "current_run",
+    "end_run",
+    "get_client",
+    "init",
+    "pin_prompt",
+    "start_run",
+    "step",
+    "trace",
 ]
-__version__ = "0.9.2"
+__version__ = "0.9.3"

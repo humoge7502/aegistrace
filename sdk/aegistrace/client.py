@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections.abc import Callable
+from datetime import UTC
 from pathlib import Path
-from typing import Callable
 
 import httpx
 
@@ -73,7 +74,7 @@ class CollectorClient:
         while not self._stop.wait(self.flush_interval):
             try:
                 self.flush()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - fail-safe flush on GC
                 pass
 
     def _spool_path_exists(self) -> bool:
@@ -165,7 +166,7 @@ class CollectorClient:
                 resp.raise_for_status()
                 self._clear_spool()
                 return
-            except Exception:
+            except Exception:  # noqa: BLE001 - bounded retry on any transport error
                 if attempt + 1 < self.max_retries and self.backoff_base:
                     time.sleep(self.backoff_base * (2 ** attempt))
 
@@ -203,11 +204,11 @@ class CollectorClient:
 
     def event(self, kind: str, execution_external_id: str | None, payload: dict) -> dict:
         import uuid
-        from datetime import datetime, timezone
+        from datetime import datetime
         return {
             "kind": kind, "execution_external_id": execution_external_id,
             "event_id": uuid.uuid4().hex, "schema_version": "2",
-            "ts": datetime.now(timezone.utc).isoformat(), "payload": payload,
+            "ts": datetime.now(UTC).isoformat(), "payload": payload,
         }
 
     def close(self) -> None:

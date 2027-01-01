@@ -14,12 +14,15 @@ import functools
 from aegistrace.context import current_run
 from aegistrace.redaction import hash_content
 
+_originals: dict[int, object] = {}
+
 
 def instrument_session(session, server: str) -> None:
     """Wrap session.call_tool to record MCP tool invocations."""
     if getattr(session, "_aegistrace_instrumented", False):
         return
     original = session.call_tool
+    _originals[id(session)] = original
 
     @functools.wraps(original)
     async def async_wrapper(name, arguments=None, **kwargs):
@@ -46,6 +49,14 @@ def instrument_session(session, server: str) -> None:
     import inspect
     session.call_tool = async_wrapper if inspect.iscoroutinefunction(original) else sync_wrapper
     session._aegistrace_instrumented = True
+
+
+def uninstrument(session) -> None:
+    """Restore original call_tool and allow re-instrumentation."""
+    original = _originals.pop(id(session), None)
+    if original is not None:
+        session.call_tool = original
+    session._aegistrace_instrumented = False
 
 
 def attest_server(server_name: str, version: str, digest: str) -> None:

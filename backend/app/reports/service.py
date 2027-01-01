@@ -314,7 +314,7 @@ def inventory_cyclonedx(db: Session, tenant: models.Tenant) -> dict:
         "metadata": {
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "tools": {"components": [{"type": "application", "name": "aegistrace-inventory",
-                                      "version": "0.9.2"}]},
+                                      "version": "0.9.3"}]},
             "component": {"type": "application", "name": f"aegistrace-tenant:{tenant.name}",
                           "bom-ref": f"tenant:{tenant.id}"},
             "properties": [{"name": "aegistrace:tenant_id", "value": str(tenant.id)}],

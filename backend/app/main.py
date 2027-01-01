@@ -40,7 +40,7 @@ from backend.app.domain import models
 from backend.app.evidence import keys as key_service
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 
 
 @contextlib.asynccontextmanager

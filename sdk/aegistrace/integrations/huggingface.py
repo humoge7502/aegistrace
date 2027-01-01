@@ -14,6 +14,7 @@ from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
 _instrumented: set[int] = set()
+_originals: dict[int, dict[str, object]] = {}
 
 
 def instrument(client, model: str | None = None) -> None:
@@ -28,6 +29,7 @@ def instrument(client, model: str | None = None) -> None:
         original = getattr(client, method_name, None)
         if original is None:
             return
+        _originals.setdefault(key, {})[method_name] = original
 
         @functools.wraps(original)
         def wrapper(*args, **kwargs):
@@ -57,3 +59,6 @@ def instrument(client, model: str | None = None) -> None:
 def uninstrument(client) -> None:
     with _lock:
         _instrumented.discard(id(client))
+        saved = _originals.pop(id(client), None)
+    for attr, original in (saved or {}).items():
+        setattr(client, attr, original)

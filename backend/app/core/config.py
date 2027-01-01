@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     # --- signing ---
     signing_key_path: Path = REPO_ROOT / "backend" / "keys" / "at_ed25519.pem"
     key_id: str = "aegistrace-dev-1"
+    totp_encryption_key: str | None = None  # base64 32-byte AES-256-GCM key; dev fallback persisted at backend/keys/totp.key
 
     # --- bootstrap ---
     bootstrap_key: str | None = None  # if unset, a random dev key is generated and printed

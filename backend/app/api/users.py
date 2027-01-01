@@ -208,6 +208,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     mfa_method: str | None = None
     if user.totp_enabled:
         if body.totp_code:
+            # totp.verify_totp_step decrypts enc:v1 secrets transparently (legacy plaintext ok)
             step = totp.verify_totp_step(user.totp_secret, body.totp_code)
             replayed = (step is not None and user.totp_last_used_step is not None
                         and step <= user.totp_last_used_step)
@@ -336,13 +337,14 @@ def _session_user(db: Session, auth: dict) -> models.User:
 
 
 @router.post("/auth/me/mfa/enroll", tags=["identity"])
-def mfa_enroll(db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+def mfa_enroll(request: Request, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     """Start TOTP enrollment: returns the shared secret + otpauth:// URI (shown once)."""
     user = _session_user(db, auth)
     if user.totp_enabled:
         raise HTTPException(status_code=409, detail="MFA is already enabled for this account")
     secret = totp.generate_secret()
-    user.totp_secret = secret
+    # Store only encrypted form at rest (`enc:v1:...`); plaintext is returned once here.
+    identity.set_totp_secret(user, secret, settings=request.app.state.settings)
     user.totp_enabled = False
     audit_record(db, auth, "user.mfa_enroll", "user", str(user.id), {})
     db.flush()
@@ -357,15 +359,21 @@ def mfa_enroll(db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
 
 
 @router.post("/auth/me/mfa/activate", tags=["identity"])
-def mfa_activate(body: TotpCodeIn, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+def mfa_activate(body: TotpCodeIn, request: Request, db: Session = Depends(get_db),
+                 auth: dict = Depends(get_auth)):
     """Confirm enrollment with a code; returns single-use recovery codes (shown once)."""
     user = _session_user(db, auth)
     if user.totp_enabled:
         raise HTTPException(status_code=409, detail="MFA is already enabled for this account")
     if not user.totp_secret:
         raise HTTPException(status_code=409, detail="start enrollment first (POST /auth/me/mfa/enroll)")
-    if not totp.verify_totp(user.totp_secret, body.code):
+    settings = request.app.state.settings
+    plaintext = identity.get_totp_secret(user, settings=settings)
+    if not plaintext or not totp.verify_totp(plaintext, body.code):
         raise HTTPException(status_code=400, detail="invalid TOTP code")
+    # Transparent migration: legacy plaintext secrets are rewritten encrypted on activation.
+    if not user.totp_secret.startswith("enc:v1:"):
+        identity.set_totp_secret(user, plaintext, settings=settings)
     user.totp_enabled = True
     user.totp_last_used_step = None
     codes = identity.generate_recovery_codes(user)

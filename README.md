@@ -142,6 +142,8 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 ## Documentation
 
 - Start here: `ARCHITECTURE.md` · `SECURITY.md` · `THREAT_MODEL.md`
+- Product & architecture (v0.9.2): `docs/product/PRD.md` · `docs/product/USER_STORIES.md` · `docs/architecture/CURRENT_ARCHITECTURE.md`
+- Security, compliance & business: `docs/business/SECURITY_BRIEF.md` · `docs/compliance/GDPR_DPDP_SOC2_ISO.md` · `docs/business/CUSTOMER_ONBOARDING_PACK.md` · `docs/operations/DASHBOARDS_ALERTS.md`
 - Developers: `SDK_GUIDE.md` · `API_REFERENCE.md` · `INTEGRATIONS.md` · `CONTRIBUTING.md` · `CHANGELOG.md`
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`

@@ -2,6 +2,39 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.9.3] — 2027-01-01
+
+### Added — TOTP secret at-rest encryption
+- **AES-256-GCM encryption of `users.totp_secret`** (`enc:v1:<base64(nonce||ct)>`, random 96-bit
+  nonce, fixed AAD `aegistrace:totp-secret:v1`). Key precedence: `AEGISTRACE_TOTP_ENCRYPTION_KEY`
+  (base64 32 bytes) → generated dev fallback `backend/keys/totp.key` (0600 best-effort next to
+  the signing key). Legacy plaintext secrets still verify and are transparently re-encrypted on
+  activation. Tampered/wrong-key ciphertext fails closed (login 401, never 500).
+  Helpers in `backend/app/core/security.py` + `core/totp.py`, wired via
+  `identity.set_totp_secret/get_totp_secret`, `api/users.py` enroll/activate/login.
+  Tests in `test_mfa.py` (+5). Regression tests in new `test_security_review.py` (7 tests:
+  cross-tenant session/MFA/approval IDOR, non-admin key rotate/revoke, encrypted TOTP
+  fail-closed, chain-head tamper via API, rate-limit isolation).
+
+### Added — SDK integration tests & robustness
+- **13 new SDK integration tests** (`backend/tests/test_sdk_integrations.py`, fake providers,
+  no network): Anthropic sync/async, Gemini `google.genai` client sync + `aio` async, LiteLLM
+  sync/async + streaming, LangChain callback handler (LLM/tool/retriever/error), LlamaIndex
+  handler, MCP session sync/async + attestation, `@tool` sync/async/error, RAG
+  `record_retrieval`, OpenAI uninstrument restoration. Coverage rises to **89%** overall;
+  Anthropic 0%→covered, all integrations 60–92%.
+- SDK integrations: `uninstrument` now restores original wrapped methods (openai, anthropic,
+  azure_openai, bedrock, gemini, huggingface, litellm); Gemini wraps `client.aio.models`
+  async surface; `@tool` decorator supports async and records error steps without leaking
+  messages; Python 3.11+ cleanups (`datetime.UTC`, `typing.Self`, `collections.abc.Callable`).
+
+### Added — Project Factory documentation
+- `ROADMAP.md`, `docs/product/PRD.md`, `docs/product/USER_STORIES.md`,
+  `docs/architecture/CURRENT_ARCHITECTURE.md`, `docs/security/V0.9-SECURITY-REVIEW.md`,
+  `docs/compliance/GDPR_DPDP_SOC2_ISO.md` (readiness-not-certification), `docs/business/SECURITY_BRIEF.md`,
+  `docs/business/CUSTOMER_ONBOARDING_PACK.md`, `docs/operations/DASHBOARDS_ALERTS.md`.
+- Updated `SECURITY.md`, `docs/agent-state/PROJECT-STATE.md` (OPEN Q-14 resolved).
+
 ## [0.9.2] — 2027-01-01
 
 ### Fixed — CI and PostgreSQL regressions caught by remote GitHub Actions

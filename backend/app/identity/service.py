@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.passwords import hash_password, verify_password
+from backend.app.core import totp as totp_core
 from backend.app.domain import models
 from backend.app.domain.enums import AuthProvider, UserStatus
 
@@ -185,6 +186,16 @@ def clear_mfa(user: models.User) -> None:
     user.totp_enabled = False
     user.totp_last_used_step = None
     user.recovery_codes = []
+
+
+def set_totp_secret(user: models.User, plaintext_secret: str, settings=None) -> None:
+    """Persist a TOTP secret encrypted at rest (`enc:v1:...`)."""
+    user.totp_secret = totp_core.encrypt_secret(plaintext_secret, settings=settings)
+
+
+def get_totp_secret(user: models.User, settings=None) -> str | None:
+    """Return the decrypted TOTP secret for verification (legacy plaintext accepted)."""
+    return totp_core.decrypt_secret(user.totp_secret, settings=settings)
 
 
 def create_session(db: Session, user: models.User, *, ttl_hours: int,

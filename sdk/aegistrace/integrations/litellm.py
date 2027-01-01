@@ -13,6 +13,8 @@ import inspect
 from aegistrace.context import current_run
 from aegistrace.redaction import hash_content
 
+_originals: dict[int, dict[str, object]] = {}
+
 
 def _usage(meta: dict, result) -> None:
     usage = getattr(result, "usage", None)
@@ -31,7 +33,9 @@ def instrument(module=None) -> None:
         return
 
     completion = getattr(module, "completion", None)
+    saved = _originals.setdefault(id(module), {})
     if completion is not None:
+        saved["completion"] = completion
         @functools.wraps(completion)
         def completion_wrapper(*args, **kwargs):
             run = current_run()
@@ -40,6 +44,8 @@ def instrument(module=None) -> None:
             model = kwargs.get("model") or (args[0] if args else "unknown")
             meta = {"provider": "litellm",
                     "prompt_hash": hash_content(kwargs.get("messages", kwargs.get("prompt")))}
+            if kwargs.get("stream"):
+                meta["stream"] = True
             result = completion(*args, **kwargs)
             _usage(meta, result)
             if not run.finished:
@@ -50,6 +56,7 @@ def instrument(module=None) -> None:
 
     acompletion = getattr(module, "acompletion", None)
     if acompletion is not None and inspect.iscoroutinefunction(acompletion):
+        saved["acompletion"] = acompletion
         @functools.wraps(acompletion)
         async def acompletion_wrapper(*args, **kwargs):
             run = current_run()
@@ -58,6 +65,8 @@ def instrument(module=None) -> None:
             model = kwargs.get("model") or (args[0] if args else "unknown")
             meta = {"provider": "litellm",
                     "prompt_hash": hash_content(kwargs.get("messages", kwargs.get("prompt")))}
+            if kwargs.get("stream"):
+                meta["stream"] = True
             result = await acompletion(*args, **kwargs)
             _usage(meta, result)
             if not run.finished:
@@ -67,3 +76,11 @@ def instrument(module=None) -> None:
         module.acompletion = acompletion_wrapper
 
     module._aegistrace_instrumented = True
+
+
+def uninstrument(module) -> None:
+    """Restore original completion/acompletion and allow re-instrumentation."""
+    for attr, original in _originals.pop(id(module), {}).items():
+        setattr(module, attr, original)
+    if hasattr(module, "_aegistrace_instrumented"):
+        module._aegistrace_instrumented = False

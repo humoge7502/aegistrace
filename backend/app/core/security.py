@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import os
 import re
 import secrets
 import threading
 import time
+from pathlib import Path
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 # --- API keys ---------------------------------------------------------------
 
@@ -106,3 +112,95 @@ class RateLimiter:
                 self._buckets.pop(subject)
                 self._buckets[subject] = bucket
         return bucket.allow()
+
+
+# --- symmetric at-rest encryption (TOTP secrets) -----------------------------
+# AES-256-GCM with a random 96-bit nonce per payload. Ciphertext format:
+#   enc:v1:<urlsafe-b64(nonce[12] || ciphertext || tag[16])>
+# Key precedence: explicit base64 32-byte env key, else a persisted dev fallback
+# file (backend/keys/totp.key, created once with 0600 best-effort perms).
+
+ENC_PREFIX = "enc:v1:"
+TOTP_KEY_FILENAME = "totp.key"
+_AAD_V1 = b"aegistrace:totp-secret:v1"
+
+
+class SecretCryptoError(ValueError):
+    """Ciphertext malformed or failed authentication."""
+
+
+def _decode_b64_key(raw: str) -> bytes:
+    try:
+        key = base64.b64decode(raw.strip(), validate=True)
+    except Exception as exc:
+        raise ValueError("AEGISTRACE_TOTP_ENCRYPTION_KEY must be base64-encoded 32 bytes") from exc
+    if len(key) != 32:
+        raise ValueError("AEGISTRACE_TOTP_ENCRYPTION_KEY must decode to exactly 32 bytes")
+    return key
+
+
+def _fallback_key_file(settings=None) -> Path:
+    if settings is None:
+        try:
+            from backend.app.core.config import get_settings
+            settings = get_settings()
+        except Exception:
+            settings = None
+    if settings is not None and getattr(settings, "signing_key_path", None):
+        return Path(settings.signing_key_path).resolve().parent / TOTP_KEY_FILENAME
+    return Path(__file__).resolve().parents[2] / "keys" / TOTP_KEY_FILENAME
+
+
+def load_totp_encryption_key(settings=None) -> bytes:
+    """Return the 32-byte AES-256-GCM key for TOTP secret encryption at rest."""
+    configured = None
+    if settings is not None:
+        configured = getattr(settings, "totp_encryption_key", None)
+    if not configured:
+        configured = os.environ.get("AEGISTRACE_TOTP_ENCRYPTION_KEY")
+    if configured:
+        return _decode_b64_key(configured)
+    path = _fallback_key_file(settings)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        return _decode_b64_key(path.read_text(encoding="utf-8"))
+    key = secrets.token_bytes(32)
+    path.write_text(base64.b64encode(key).decode("ascii") + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:  # pragma: no cover - Windows chmod is best-effort
+        pass
+    return key
+
+
+def encrypt_secret(plaintext: str, key: bytes | None = None) -> str:
+    """Encrypt a UTF-8 secret into `enc:v1:<b64(nonce||ct)>`."""
+    if key is None:
+        key = load_totp_encryption_key()
+    data = plaintext.encode("utf-8")
+    nonce = os.urandom(12)
+    ct = AESGCM(key).encrypt(nonce, data, _AAD_V1)
+    return ENC_PREFIX + base64.urlsafe_b64encode(nonce + ct).decode("ascii")
+
+
+def decrypt_secret(token: str, key: bytes | None = None) -> str:
+    """Decrypt an `enc:v1:` token; raises SecretCryptoError on tamper/wrong key."""
+    if not token.startswith(ENC_PREFIX):
+        raise SecretCryptoError("not an encrypted secret")
+    if key is None:
+        key = load_totp_encryption_key()
+    try:
+        raw = base64.urlsafe_b64decode(token[len(ENC_PREFIX):].encode("ascii"))
+    except Exception as exc:
+        raise SecretCryptoError("malformed ciphertext") from exc
+    if len(raw) < 12 + 16:
+        raise SecretCryptoError("ciphertext too short")
+    nonce, ct = raw[:12], raw[12:]
+    try:
+        return AESGCM(key).decrypt(nonce, ct, _AAD_V1).decode("utf-8")
+    except (InvalidTag, UnicodeDecodeError, ValueError) as exc:
+        raise SecretCryptoError("secret decryption failed") from exc
+
+
+def is_encrypted_secret(value: str | None) -> bool:
+    return bool(value) and value.startswith(ENC_PREFIX)
