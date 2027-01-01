@@ -530,9 +530,9 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(120), default="")
     role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False), default=Role.VIEWER)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # TOTP MFA: secret is stored while enrollment is pending (totp_enabled False) and after
-    # activation; recovery codes are stored as SHA-256 hashes with a used flag.
-    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # TOTP MFA: secret is stored (AES-256-GCM encrypted `enc:v1:` value) while enrollment is pending
+    # (totp_enabled False) and after activation; recovery codes are stored as SHA-256 hashes.
+    totp_secret: Mapped[str | None] = mapped_column(String(256), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     totp_last_used_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     recovery_codes: Mapped[list] = mapped_column(JSON, default=list)
