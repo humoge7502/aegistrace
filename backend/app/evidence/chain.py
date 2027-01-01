@@ -87,6 +87,10 @@ def _locked_tenant(session: Session, tenant_id: uuid.UUID) -> models.Tenant:
     reading the chain head (other writers wait per busy_timeout)."""
     dialect = session.get_bind().dialect.name
     if dialect == "postgresql":
+        # Flush pending changes to the tenant row (org settings, plan, retention floor,
+        # approval toggles) BEFORE refreshing with populate_existing=True; otherwise the
+        # refresh discards unflushed edits (regression caught by PostgreSQL CI).
+        session.flush()
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:tenant_key, 0))"),
             {"tenant_key": str(tenant_id)},

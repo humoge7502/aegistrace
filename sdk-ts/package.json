@@ -13,7 +13,7 @@
   },
   "files": ["index.js", "index.d.ts", "src", "README.md"],
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "engines": { "node": ">=18" },
   "license": "Apache-2.0"

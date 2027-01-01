@@ -56,7 +56,7 @@ jobs:
         with:
           node-version: 22
       - name: TypeScript SDK unit tests
-        run: node --test test/
+        run: node --test
 
   postgres:
     runs-on: ubuntu-latest
@@ -185,18 +185,20 @@ jobs:
           docker build -f deploy/Dockerfile.backend -t aegistrace-backend:ci .
           docker build -f deploy/Dockerfile.frontend -t aegistrace-frontend:ci ./frontend
       - name: Scan backend image (Trivy, HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: aegistrace-backend:ci
           format: table
-          exit-code: "0"
+          exit-code: "1"
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore
       - name: Scan frontend image (Trivy, HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: aegistrace-frontend:ci
           format: table
-          exit-code: "0"
+          exit-code: "1"
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore
