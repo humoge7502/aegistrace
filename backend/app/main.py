@@ -38,6 +38,7 @@ from backend.app.core.metrics import Metrics
 from backend.app.core.security import RateLimiter, generate_api_key, hash_api_key, key_prefix
 from backend.app.domain import models
 from backend.app.evidence import keys as key_service
+from backend.app.observability.otel import OTelExporter
 
 logger = logging.getLogger("aegistrace")
 VERSION = "0.9.3"
@@ -133,10 +134,36 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.ingest_worker = worker
         logger.info("ingestion queue worker started (poll=%.2fs)", settings.ingest_async_poll_seconds)
 
+    # Optional OpenTelemetry OTLP/HTTP JSON export (card 004). Completely disabled when
+    # AEGISTRACE_OTEL_ENDPOINT is unset: no background task, no network calls.
+    exporter: OTelExporter | None = None
+    if settings.otel_endpoint:
+        exporter = OTelExporter(
+            endpoint=settings.otel_endpoint,
+            service_name=settings.otel_service_name,
+            service_version=VERSION,
+            headers=settings.otel_headers,
+            export_interval_seconds=settings.otel_export_interval_seconds,
+            max_buffer=settings.otel_max_buffer,
+            metrics=app.state.metrics,
+        )
+        app.state.otel_exporter = exporter
+        await exporter.start()
+        logger.info(
+            "OpenTelemetry OTLP export enabled (endpoint=%s interval=%.2fs max_buffer=%d)",
+            exporter.endpoint, exporter.interval_seconds, exporter.max_buffer,
+        )
+
     logger.info("AegisTrace backend %s started (db=%s)", VERSION, settings.database_url.split("@")[-1])
     try:
         yield
     finally:
+        if exporter is not None:
+            try:
+                # cancels the background flush task, pushes a final batch, closes the client
+                await exporter.stop()
+            except Exception:  # pragma: no cover - shutdown must never fail
+                logger.exception("OpenTelemetry exporter shutdown failed")
         if worker is not None:
             worker.stop()
         engine.dispose()
@@ -151,6 +178,8 @@ def create_app() -> FastAPI:
                     "causal blast-radius analysis and verifiable execution evidence.",
         lifespan=lifespan,
     )
+    # Set by lifespan when AEGISTRACE_OTEL_ENDPOINT is configured; stays None otherwise.
+    app.state.otel_exporter = None
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -176,13 +205,15 @@ def create_app() -> FastAPI:
     async def request_context(request: Request, call_next):
         """W3C trace-context propagation, request ids and one access log line."""
         parsed = parse_traceparent(request.headers.get("traceparent"))
-        trace_id, _parent_span = parsed if parsed else new_trace_context()
+        trace_id, incoming_span = parsed if parsed else new_trace_context()
+        parent_span_id = incoming_span if parsed else None
         span_id = uuid.uuid4().hex[:16]
         request_id = (request.headers.get("x-request-id") or uuid.uuid4().hex)[:64]
         t_request = request_id_var.set(request_id)
         t_trace = trace_id_var.set(trace_id)
         t_span = span_id_var.set(span_id)
         started = time.perf_counter()
+        started_ns = time.time_ns()
         response = None
         status_code = 500
         try:
@@ -197,11 +228,31 @@ def create_app() -> FastAPI:
             raise
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
+            end_ns = time.time_ns()
             try:
                 app.state.metrics.bump("http_requests_total", 1)
                 app.state.metrics.observe_duration(status_code, duration_ms)
             except Exception:
                 pass
+            # Optional OTel export: append the span to the exporter's bounded buffer only
+            # (non-blocking); probe/scrape paths are skipped inside record_http_span.
+            exporter = getattr(app.state, "otel_exporter", None)
+            if exporter is not None:
+                try:
+                    scope_route = request.scope.get("route")
+                    exporter.record_http_span(
+                        trace_id=trace_id,
+                        span_id=span_id,
+                        parent_span_id=parent_span_id,
+                        method=request.method,
+                        path=request.url.path,
+                        route=getattr(scope_route, "path", None),
+                        status_code=status_code,
+                        start_ns=started_ns,
+                        end_ns=end_ns,
+                    )
+                except Exception:  # pragma: no cover - export must never break requests
+                    pass
             if getattr(settings, "log_requests", True) and request.url.path not in ("/healthz", "/readyz"):
                 logger.info("http_request", extra={"extra_fields": {
                     "method": request.method, "path": request.url.path,

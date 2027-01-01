@@ -7,6 +7,14 @@ deployments can export via OpenTelemetry (optional extra).
 from __future__ import annotations
 
 import threading
+from typing import TypedDict
+
+
+class MetricsSnapshot(TypedDict):
+    """Read-only view returned by :meth:`Metrics.snapshot`."""
+
+    counters: dict[str, float]
+    durations: dict[str, dict[str, float]]  # bucket -> {"count", "p50_ms", "p95_ms"}
 
 
 class Metrics:
@@ -49,3 +57,24 @@ class Metrics:
                 lines.append(f"# TYPE {name}_p95_ms gauge")
                 lines.append(f"{name}_p95_ms {p95:.2f}")
             return "\n".join(lines) + "\n"
+
+    def snapshot(self) -> MetricsSnapshot:
+        """Thread-safe, read-only copy of the current state (used by the OTel exporter).
+
+        ``counters`` maps counter name -> value; ``durations`` maps a status-class bucket
+        (e.g. ``http_duration_ms_2xx``) to its sample ``count`` and ``p50_ms`` / ``p95_ms``
+        percentiles computed with the same definitions as :meth:`render`. Later writes to
+        the metrics never mutate a previously returned snapshot.
+        """
+        with self._lock:
+            counters = dict(self._counters)
+            samples_by_bucket = {name: sorted(v) for name, v in self._durations.items() if v}
+        durations: dict[str, dict[str, float]] = {}
+        for bucket, samples in samples_by_bucket.items():
+            count = len(samples)
+            durations[bucket] = {
+                "count": float(count),
+                "p50_ms": samples[count // 2],
+                "p95_ms": samples[min(count - 1, int(count * 0.95))],
+            }
+        return {"counters": counters, "durations": durations}

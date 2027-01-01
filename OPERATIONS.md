@@ -17,9 +17,9 @@ Every response carries `X-Request-ID` and a W3C `traceparent` (inbound tracepare
 honoured). One structured access log line per request is emitted by the `aegistrace`
 logger (path excluded: `/healthz`, `/readyz`); set `AEGISTRACE_LOG_JSON=true` for JSON
 lines including `request_id`, `trace_id`, `span_id`, `method`, `path`, `status`,
-`duration_ms`. OTel export is still roadmap.
+`duration_ms`. Optional OpenTelemetry OTLP export is described in §8.
 Structured logging is intentionally minimal (stdlib logging, `aegistrace.*` loggers); wire to
-your collector via stdout. OpenTelemetry export is future work.
+your collector via stdout, or enable the OTLP exporter (§8).
 
 Recommended alerts:
 - queue depth > 80% of `AEGISTRACE_INGEST_QUEUE_MAX` for 5 min;
@@ -144,3 +144,71 @@ Back up the key directory separately from the database, restrict filesystem acce
    `python scripts/check_migrations.py`.
 4. After upgrade, call `GET /api/v1/evidence/chain/verify` — v0.1 rows predate hash
    chaining (null `chain_seq`); the chain verifies the v0.2+ suffix, starting at seq 1.
+
+## 8. OpenTelemetry export (OTLP/HTTP JSON, opt-in)
+
+The backend can push HTTP traces and metrics to any OTLP/HTTP collector with **zero new
+dependencies**: the exporter (`backend/app/observability/otel.py`) is a small in-process
+OTLP/HTTP JSON client built on `httpx` — it is *not* the OpenTelemetry SDK. Export is
+completely off unless an endpoint is configured (no background task, no network calls,
+`app.state.otel_exporter` stays `None`).
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `AEGISTRACE_OTEL_ENDPOINT` | unset → disabled | OTLP/HTTP base URL, e.g. `http://collector:4318`; exports go to `{endpoint}/v1/metrics` and `{endpoint}/v1/traces` |
+| `AEGISTRACE_OTEL_SERVICE_NAME` | `aegistrace` | `service.name` resource attribute |
+| `AEGISTRACE_OTEL_EXPORT_INTERVAL_SECONDS` | `15.0` | background flush cadence (clamped to 0.05 s – 3600 s) |
+| `AEGISTRACE_OTEL_HEADERS` | `{}` | JSON object of extra request headers sent to the collector (auth tokens, org/tenant routing) |
+| `AEGISTRACE_OTEL_MAX_BUFFER` | `2000` | bounded in-memory span buffer; oldest spans are dropped when full |
+
+```bash
+export AEGISTRACE_OTEL_ENDPOINT=http://collector:4318
+export AEGISTRACE_OTEL_SERVICE_NAME=aegistrace-prod
+export AEGISTRACE_OTEL_EXPORT_INTERVAL_SECONDS=15
+export AEGISTRACE_OTEL_HEADERS='{"Authorization": "Bearer <collector-token>", "X-Scope-OrgID": "tenant-a"}'
+```
+
+What is exported — every request is `Content-Type: application/json`, carries the configured
+`AEGISTRACE_OTEL_HEADERS`, uses a 3 s timeout and a resource with `service.name` /
+`service.version` (+ `telemetry.sdk.name=aegistrace-otel`); the instrumentation scope is
+`{name: "aegistrace", version: <app VERSION>}`:
+
+- **Metrics** — `POST {endpoint}/v1/metrics` (`resourceMetrics[0].scopeMetrics[0].metrics[]`):
+  - `aegistrace_http_requests_total`, `aegistrace_http_requests_errors_total` — cumulative,
+    monotonic sums (`sum.dataPoints[].asDouble` with `startTimeUnixNano` / `timeUnixNano`).
+    Both series are always exported (`0.0` until first observed) so collector alert rules
+    always have a series; errors count unhandled exceptions only.
+  - every other in-process `/metrics` counter with the same `aegistrace_` prefix
+    (`aegistrace_events_ingested`, `aegistrace_events_queued`,
+    `aegistrace_components_compromised`, `aegistrace_api_keys_rotated`,
+    `aegistrace_detection_feedback`, `aegistrace_executions_erased`), once present.
+  - `aegistrace_http_duration_ms_<2xx|4xx|5xx>_p50_ms` and `..._p95_ms` — gauges
+    (`gauge.dataPoints[]`, unit `ms`), same percentiles and 512-sample window as `/metrics`;
+    a status class appears once it has samples.
+- **Traces** — `POST {endpoint}/v1/traces` (`resourceSpans[0].scopeSpans[0].spans[]`): one
+  server span per HTTP request named `HTTP <METHOD>`, `kind: 2`. `traceId` is the W3C trace id
+  also returned in the `traceparent` response header (an inbound `traceparent` is honoured and
+  its span id becomes `parentSpanId`); `spanId` matches the `traceparent` span id. Attributes:
+  `http.request.method`, `http.route` (matched route template, when resolved), `url.path`,
+  `http.response.status_code`. `status.code` is `ERROR (2)` for 5xx responses and `OK (1)`
+  otherwise. Spans for `/healthz`, `/readyz` and `/metrics` are never exported.
+
+How it works: the `request_context` middleware only appends the span to a bounded in-memory
+buffer — the request path never blocks on the network. A background asyncio task started in
+the lifespan flushes buffered spans plus the current `Metrics.snapshot()` every
+`AEGISTRACE_OTEL_EXPORT_INTERVAL_SECONDS`; on shutdown the task is cancelled and one final
+flush runs. Delivery is best-effort: collector errors (connection refused, timeout, HTTP
+4xx/5xx) are logged at debug level and dropped — they never reach request handling. Dropped
+spans (buffer overflow or failed POST) are lost; only `otel_exporter.dropped_spans` counts
+buffer drops.
+
+Limitations:
+- OTLP/HTTP with JSON encoding only — no gRPC (`:4317`) and no protobuf; point the endpoint at
+  the collector's HTTP/JSON receiver (default `:4318`).
+- Not a full OpenTelemetry SDK: no retry queue, no sampling, no baggage, no DB/client spans,
+  no exemplars — just HTTP server spans and the counters/gauges above.
+- Metrics are the single-instance, in-process `/metrics` values. Each backend instance exports
+  its own copy; aggregate in the collector or scrape `/metrics` for cluster-wide views.
+- Best-effort, in-memory only: a crash, restart or failed POST loses buffered spans (and
+  cumulative sums restart from the exporter's start time).
+- No outbound trace-context propagation is added to downstream HTTP calls.
