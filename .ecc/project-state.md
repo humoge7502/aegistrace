@@ -16,10 +16,10 @@ _Updated: 2027-01-01 (v0.9.1) · Coordinator: primary/architect_
 | 8 | Security audit | security-reviewer | PASS (local automated) | gitleaks clean, semgrep 0 findings, pip-audit clean, trivy images clean (with justified ignores), bandit/ruff/secret_scan clean; independent audit still external |
 | 9 | Performance | performance-engineer | PASS (measured local) | PG async load probe 2,400 events, 0 errors, 325.5 ev/s, p50 385 ms; perf_benchmark SQLite ~245 ev/s |
 | 10 | Deployment prep | devops-engineer + release-manager | PASS (Docker Compose verified) | all 4 compose services healthy; `/readyz` ready; Dockerfile/trivy fixes; rollback/backup docs in place |
-| 11 | Documentation | doc-updater | IN PROGRESS | `V0.9-REPORT.md` §6, CHANGELOG, README, PROJECT-STATE, inventory updated; final commit pending |
-| 12 | Launch preparation | startup-strategist | PENDING | GitHub actions after push: tag v0.9.1, release, Dependabot PR cleanup, CI watch |
+| 11 | Documentation | doc-updater | PASS | `V0.9-REPORT.md` §6, CHANGELOG 0.9.1/0.9.2, README, PROJECT-STATE, inventory updated; docs match shipped behavior |
+| 12 | Launch preparation | startup-strategist | PASS (technical launch) | GitHub: `main` pushed (`b07f476..288c0fb`), tags `v0.9.1`/`v0.9.2`, releases with signed in-toto/DSSE manifest + SBOM, 7/7 CI jobs green (`53120896605`, `53123628876`), 0 open Dependabot alerts/PRs |
 
-## Blockers / unverified external
-- Live AI provider calls (no credentials), real IdP OIDC, independent pen test/certification, TEE/KMS/Sigstore, PITR/WAL — documented in `docs/reports/V0.9-REPORT.md` §4/§6.
-- Remote GitHub Actions CI — pending push (next step).
+## External / not run
+- Live AI provider calls (no credentials), real IdP OIDC, independent penetration test / SOC2 / ISO certification, TEE/KMS/Sigstore, PITR/WAL, customer conversations — honestly documented as unverified in `docs/reports/V0.9-REPORT.md` §4/§6.
+
 
