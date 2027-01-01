@@ -179,6 +179,7 @@ class UserStatus(StrEnum):
 class AuthProvider(StrEnum):
     LOCAL = "local"  # password managed in AegisTrace
     OIDC = "oidc"  # federated identity provided by an OIDC IdP
+    SAML = "saml"  # federated identity provided by a SAML 2.0 IdP
 
 
 class IngestJobStatus(StrEnum):

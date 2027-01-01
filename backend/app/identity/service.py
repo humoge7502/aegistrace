@@ -51,6 +51,27 @@ def user_dict(u: models.User) -> dict:
     }
 
 
+def passkey_dict(p: models.UserPasskey) -> dict:
+    return {
+        "id": str(p.id),
+        "credential_id": p.credential_id,
+        "name": p.name,
+        "transports": p.transports or [],
+        "aaguid": p.aaguid,
+        "backed_up": bool(p.backed_up),
+        "sign_count": int(p.sign_count or 0),
+        "created_at": p.created_at.isoformat() if p.created_at else None,
+        "last_used_at": p.last_used_at.isoformat() if p.last_used_at else None,
+    }
+
+
+def list_user_passkeys(db: Session, user_id: uuid.UUID) -> list[models.UserPasskey]:
+    return list(db.execute(
+        select(models.UserPasskey).where(models.UserPasskey.user_id == user_id)
+        .order_by(models.UserPasskey.created_at.asc())
+    ).scalars().all())
+
+
 def session_dict(s: models.UserSession, email: str | None = None) -> dict:
     return {
         "id": str(s.id),

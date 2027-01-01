@@ -19,8 +19,11 @@ from backend.app.api import evidence as evidence_api
 from backend.app.api import investigations as investigations_api
 from backend.app.api import oidc as oidc_api
 from backend.app.api import reports as reports_api
+from backend.app.api import saml as saml_api
+from backend.app.api import scim as scim_api
 from backend.app.api import security as security_api
 from backend.app.api import users as users_api
+from backend.app.api import webauthn as webauthn_api
 from backend.app.api.v1 import router as v1_router
 from backend.app.core.config import get_settings
 from backend.app.core.crypto import load_or_create_key, public_key_pem
@@ -112,9 +115,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Resolve the active signing key from the registry (handles startup and rotation).
     # Load the configured/initial key once to guarantee filesystem existence, then bind
     # the active registry key so rotated keys are honoured after restarts too.
-    _boot_key = load_or_create_key(settings.signing_key_path)
-    app.state.signing_key = _boot_key
-    app.state.public_key_pem = public_key_pem(_boot_key)
+    from backend.app.evidence import signer as signer_mod
+    try:
+        _boot_signer = signer_mod.build_signer(settings)
+        if isinstance(_boot_signer, signer_mod.LocalEd25519Signer):
+            _boot_key = load_or_create_key(settings.signing_key_path)
+            _boot_signer = signer_mod.LocalEd25519Signer(_boot_key, key_id=settings.key_id)
+    except Exception:
+        logger.exception("could not build configured signer; falling back to local key")
+        _boot_key = load_or_create_key(settings.signing_key_path)
+        _boot_signer = _boot_key
+    app.state.signer = _boot_signer
+    app.state.signing_key = _boot_signer
+    app.state.public_key_pem = public_key_pem(_boot_signer)
     app.state.key_id = settings.key_id
     with factory() as db:
         try:
@@ -281,6 +294,9 @@ def create_app() -> FastAPI:
     app.include_router(reports_api.router)
     app.include_router(users_api.router)
     app.include_router(oidc_api.router)
+    app.include_router(webauthn_api.router)
+    app.include_router(saml_api.router)
+    app.include_router(scim_api.router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> JSONResponse:

@@ -28,7 +28,26 @@ class Settings(BaseSettings):
     # --- signing ---
     signing_key_path: Path = REPO_ROOT / "backend" / "keys" / "at_ed25519.pem"
     key_id: str = "aegistrace-dev-1"
+    # Pluggable signer (card 005): "local" (file-backed key, default), "pem" or
+    # "external" (Ed25519 private key PEM injected via AEGISTRACE_SIGNER_KEY_PEM
+    # from a secret manager / KMS adapter; private key never persisted to disk).
+    signer_mode: str = "local"
+    signer_key_pem: str | None = None
     totp_encryption_key: str | None = None  # base64 32-byte AES-256-GCM key; dev fallback persisted at backend/keys/totp.key
+
+    # --- enterprise identity: SAML 2.0 SSO + SCIM 2.0 provisioning (card 003) ---
+    saml_enabled: bool = False                     # require explicit enable + IdP metadata
+    saml_idp_entity_id: str | None = None          # IdP EntityID expected in <Issuer>
+    saml_idp_sso_url: str | None = None            # IdP HTTP-Redirect SSO endpoint
+    saml_idp_x509_cert: str | None = None          # IdP signing certificate PEM (signature verification)
+    saml_sp_entity_id: str = "https://aegistrace.local/saml/metadata"
+    saml_acs_url: str = "http://localhost:3000/api/auth/saml/acs"  # Assertion Consumer Service URL
+    saml_sp_slo_url: str | None = None
+    saml_allowed_domains: list[str] = []
+    saml_auto_provision: bool = True
+    saml_default_role: str = "viewer"
+    saml_clock_skew_seconds: int = 120
+    scim_enabled: bool = False                     # SCIM 2.0 provisioning API gate (Enterprise plan also required)
 
     # --- bootstrap ---
     bootstrap_key: str | None = None  # if unset, a random dev key is generated and printed
@@ -55,6 +74,9 @@ class Settings(BaseSettings):
 
     # --- human identity: users + sessions + optional OIDC SSO ---
     session_ttl_hours: int = 12
+    webauthn_rp_id: str | None = None        # defaults to the request host (or localhost)
+    webauthn_rp_name: str = "AegisTrace"
+    webauthn_origin: str | None = None       # expected origin, e.g. http://localhost:3000 (defaults from request)
     login_rate_limit_per_minute: int = 20  # per client IP for password / OIDC callback attempts
     login_max_failures: int = 8             # failed password/MFA attempts before a temporary lock
     login_lockout_minutes: int = 15         # lockout duration after login_max_failures

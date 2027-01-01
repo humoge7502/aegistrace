@@ -577,6 +577,69 @@ class OidcState(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class UserPasskey(Base):
+    """WebAuthn / passkey credential bound to a console user (card 002).
+
+    The credential public key is stored as base64url COSE bytes; the private key
+    never leaves the authenticator. ``sign_count`` is the authenticator's
+    monotonic counter used to detect cloned authenticators.
+    """
+
+    __tablename__ = "user_passkeys"
+    __table_args__ = (Index("ix_user_passkeys_user", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
+    credential_id: Mapped[str] = mapped_column(String(512), unique=True, index=True)
+    public_key: Mapped[str] = mapped_column(Text)  # base64url COSE public key bytes
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    transports: Mapped[list] = mapped_column(JSON, default=list)
+    name: Mapped[str] = mapped_column(String(120), default="passkey")
+    aaguid: Mapped[str] = mapped_column(String(64), default="")
+    backed_up: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebAuthnChallenge(Base):
+    """Short-lived single-use WebAuthn ceremony challenge (registration or login)."""
+
+    __tablename__ = "webauthn_challenges"
+
+    challenge: Mapped[str] = mapped_column(String(128), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))  # "register" | "authenticate"
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    rp_id: Mapped[str] = mapped_column(String(255))
+    origin: Mapped[str] = mapped_column(String(400))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SamlState(Base):
+    """Short-lived SAML 2.0 AuthnRequest state (single-use request id + relay target)."""
+
+    __tablename__ = "saml_states"
+
+    request_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    relay_state: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ScimGroup(Base):
+    """SCIM 2.0 static group (card 003); members hold AegisTrace user UUIDs."""
+
+    __tablename__ = "scim_groups"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tenants.id"), index=True)
+    display_name: Mapped[str] = mapped_column(String(200))
+    external_id: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    member_ids: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class PendingAction(Base):
     """Two-person approval request for a high-risk administrative action.
 

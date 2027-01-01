@@ -30,17 +30,31 @@ def _pub_str(key: Ed25519PrivateKey) -> str:
     return public_key_pem(key).decode("ascii")
 
 
+def _injected_pem(settings: Settings) -> str | None:
+    mode = (getattr(settings, "signer_mode", "local") or "local").strip().lower()
+    if mode in ("pem", "external"):
+        return getattr(settings, "signer_key_pem", None)
+    return None
+
+
 def ensure_registry(session: Session, settings: Settings) -> models.SigningKey:
     """Register the configured/initial key in the registry (idempotent)."""
     row = session.get(models.SigningKey, settings.key_id)
     if row is not None:
         return row
-    key = load_or_create_key(settings.signing_key_path)
+    injected = _injected_pem(settings)
+    if injected:
+        from backend.app.evidence.signer import load_private_key_pem
+        key = load_private_key_pem(injected)
+        private_file = None
+    else:
+        key = load_or_create_key(settings.signing_key_path)
+        private_file = settings.signing_key_path.name
     row = models.SigningKey(
         key_id=settings.key_id,
         algorithm="ed25519",
         public_pem=_pub_str(key),
-        private_key_file=settings.signing_key_path.name,
+        private_key_file=private_file,
         status=KeyStatus.ACTIVE,
     )
     session.add(row)
@@ -66,6 +80,13 @@ def _key_path(settings: Settings, row: models.SigningKey):
 
 
 def load_private_key(settings: Settings, row: models.SigningKey) -> Ed25519PrivateKey:
+    injected = _injected_pem(settings)
+    if row.private_key_file is None and row.key_id == settings.key_id and injected:
+        from backend.app.evidence.signer import load_private_key_pem
+        key = load_private_key_pem(injected)
+        if public_key_pem(key).decode("ascii") != row.public_pem:
+            raise ValueError(f"injected signer key does not match registered key {row.key_id}")
+        return key
     path = _key_path(settings, row)
     if not path.exists():
         raise FileNotFoundError(f"private key for {row.key_id} is not present on this host")
