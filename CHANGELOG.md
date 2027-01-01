@@ -72,10 +72,14 @@ subagents with disjoint file ownership; single integrator merge). Board: `.ecc/a
   benchmark.
 
 ### Verification at 0.10.0
-- SQLite: **199 backend tests pass** (187 v0.9.3 + 12 OTel); PostgreSQL 16: full suite run
-  in this pass (see `docs/reports/V0.10-REPORT.md`); ruff / bandit `-ll` / secret scan /
-  migration gate zero drift; AttackBench + DetectionBench; TS SDK 19 unit (1 live skip);
-  frontend lint + build; PITR drill independent re-run ok; signed 0.10.0 release manifest.
+- SQLite: **199 backend tests pass** (187 v0.9.3 + 12 OTel); PostgreSQL 16: **198 passed,
+  1 skipped** (SQLite-only backup test). The PG gate surfaced a test-side race in
+  `test_otel.py` (waited only for export paths, then asserted the newest metrics body →
+  startup 0.0 body could still be latest under load); fixed by waiting for the metrics body
+  to report the requests (`a41ba9a`) — no product code change.
+- ruff / bandit `-ll` / secret scan / migration gate zero drift; AttackBench + DetectionBench;
+  TS SDK 19 unit (1 live skip); frontend lint + build; PITR drill independent re-run ok;
+  signed 0.10.0 release manifest verified offline.
 
 ## [0.9.3] — 2027-01-01
 
