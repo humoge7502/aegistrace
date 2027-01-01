@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
   "version": "0.10.1",
-  "updated_at": "2027-01-02T02:40:00+05:30",
+  "updated_at": "2027-01-02T03:05:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -269,6 +269,14 @@
       "high_fix": "console /app/executions/[id] rendered an onClick handler from a Server Component (CopyableHash in ui.tsx) -> moved to components/CopyableHash.tsx (\"use client\"); E2E regression check added; live E2E PASSED (37 ok checks)",
       "reverify": "clean worktree at 745d040: 206 backend tests passed (SQLite); frontend lint 0 errors + build; bench harness smoke exit 0 with non-default flags + redacted secrets + observed /healthz version; PG16 198+1 skipped at v0.10.0 (v0.10.1 backend changes covered by SQLite suite; CI postgres job on push)"
     },
-    "version_0101": "745d040 (code+docs audit remediation, local main); manifest commit follows; push + tag v0.10.1 pending founder approval"
+    "version_0101": "745d040 (code+docs), 87770b4 (audit finalisation+board), f537b11 (signed 0.10.1 manifest, worktree_dirty=false, DSSe valid) \u2014 local main, unpushed; push + tag v0.10.1 pending founder approval",
+    "verification": {
+      "clean_tree_tests": "206 passed (SQLite, detached worktree at 745d040)",
+      "e2e": "PASSED \u2014 37 ok checks incl. execution detail renders (copy control), demo-seeded stack at 0.10.1 frontend build",
+      "bench_smoke": "exit 0 \u2014 non-default flags (1x1x5 = 5 events), 2 configs ok, 0 errors, chains valid, observed /healthz 0.9.3 + image id, 12 redaction masks, no leftovers",
+      "scans": "semgrep py+ts 0 findings; gitleaks clean; bandit -ll clean; ruff clean; secret_scan clean",
+      "manifest": "0.10.1, commit 87770b4, dirty false, dsse valid true, 4 artefacts match"
+    },
+    "concurrent_session": "v0.11 WebAuthn/SAML/SCIM edits by another session in the same worktree (config/enums/models/keys/identity + saml.py/scim.py/webauthn.py/signer.py + migration a1f2c3d4e5f6 + tests) \u2014 left untouched, excluded from v0.10.1 commits via constructed index for shared files; verify in clean worktree"
   }
 }

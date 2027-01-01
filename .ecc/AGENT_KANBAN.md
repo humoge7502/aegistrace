@@ -1,6 +1,6 @@
 # AegisTrace — Agent Kanban Control Pane
 
-_Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent security+correctness reviewers raised 17 findings (16 unique: 1 high, 3 medium, 12 low), all fixed in `745d040`; clean-tree 206 tests; live E2E PASSED incl. execution-detail regression check; docs/security/V0.10-AUDIT.md; push + tag v0.10.1 pending approval) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
+_Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent security+correctness reviewers raised 17 findings (16 unique: 1 high, 3 medium, 12 low), all fixed in `745d040`; audit finalised `87770b4`; manifest signed `f537b11` (dirty=false, DSSe valid); clean-tree 206 tests; live E2E PASSED (37 checks incl. execution-detail); bench smoke exit 0; docs/security/V0.10-AUDIT.md; push + tag v0.10.1 pending approval. NOTE: another session is editing this worktree for v0.11 (WebAuthn/SAML/SCIM) — its changes were excluded from v0.10.1 commits) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
 
 ## Active Work Items
 
@@ -15,7 +15,7 @@ _Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent
 | 007 | Live provider smoke tests | unassigned | **blocked** | — | sandbox credentials | `INTEGRATIONS.md` |
 | 008 | Independent pen test / compliance | external auditor | **blocked** | — | external auditor sign-off | `docs/security/V0.9-SECURITY-REVIEW.md` |
 | 009 | Tuned co-located PostgreSQL benchmark | pg-perf-work (sa-2) | **merged** | `main` | 2,400-event probe × 2 pool configs: 0 errors, chains valid | `.ecc/handoffs/card-009-result.md` |
-| 010 | v0.10.1 audit remediation (independent review fixes) | coordinator + fresh-context reviewers | **merged** | `main` (`745d040`) | clean-tree 206 tests, E2E PASSED, bench smoke exit 0, scans clean | `docs/security/V0.10-AUDIT.md` |
+| 010 | v0.10.1 audit remediation (independent review fixes) | coordinator + fresh-context reviewers | **merged** | `main` (`745d040`..`f537b11`) | clean-tree 206 tests, E2E PASSED, bench smoke exit 0, scans clean | `docs/security/V0.10-AUDIT.md` |
 
 ## Board State Summary
 - **Merged**: 4 (001 v0.9.3; 004, 006, 009 v0.10.0 — pushed to `origin/main` `a41ba9a`, tagged + released `v0.10.0` Latest)
