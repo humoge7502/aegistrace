@@ -1,0 +1,298 @@
+{
+  "format": "aegistrace-pg-pitr-drill-v1",
+  "created_at": "2027-01-01T14:27:43.942535+00:00",
+  "postgres_image": "postgres:16-alpine",
+  "postgres_version": "PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "postgres_version_num": "160016",
+  "docker_server_version": "29.10.2",
+  "container": "aegis-pitr-4bd06dd5",
+  "archive_volume": "aegis-pitr-4bd06dd5-archive",
+  "database": "aegistrace_pitr",
+  "tenant": "pitr-drill-4bd06dd5",
+  "ports": {
+    "primary": 55440,
+    "restored": 55441
+  },
+  "alembic": {
+    "command": "python -m alembic -c alembic.ini upgrade head (cwd backend/)",
+    "output_tail": "\u2026nning upgrade  -> 30b9c2e8112e, initial schema\r\nINFO  [alembic.runtime.migration] Running upgrade 30b9c2e8112e -> d813ad131de1, v0.2 enterprise: detections, investigations, signing keys, chains, usage, ingest jobs\r\nINFO  [alembic.runtime.migration] Running upgrade d813ad131de1 -> 48b4a4b4fc8f, v0.3 approvals ai summary dsse rate limits\r\nINFO  [alembic.runtime.migration] Running upgrade 48b4a4b4fc8f -> 586c804679cd, v0.4 users sessions oidc sso\r\nINFO  [alembic.runtime.migration] Running upgrade 586c804679cd -> e2eeffe3ce5d, v0.5 mfa lockout columns\r\nINFO  [alembic.runtime.migration] Running upgrade e2eeffe3ce5d -> 854c7eeb501f, v0.6 totp replay step\r\nINFO  [alembic.runtime.migration] Running upgrade 854c7eeb501f -> c9f4a1d7b2e3, v0.9.3 widen users.totp_secret to fit enc:v1 encrypted values."
+  },
+  "wal_archiving": {
+    "wal_level": "replica",
+    "archive_mode": "on",
+    "archive_command": "test ! -f /archive/%f && cp %p /archive/%f",
+    "max_wal_senders": 3,
+    "wal_keep_size": "64MB"
+  },
+  "base_backup": {
+    "command": "pg_basebackup -D /var/lib/postgresql/restore-base -X stream -c fast",
+    "taken_after": "phase-1 committed + pg_switch_wal() + segment archived",
+    "taken_before": "recovery target time T and phase-2 commit"
+  },
+  "target_time": "2027-01-01 14:27:28.034061+00",
+  "phase1_counts": {
+    "tenants": 1,
+    "api_keys": 2,
+    "policies": 1,
+    "executions": 2,
+    "raw_events": 8,
+    "audit_log": 3,
+    "certificates": 0,
+    "trust_decisions": 0,
+    "detections": 0
+  },
+  "phase2_counts": {
+    "tenants": 1,
+    "api_keys": 2,
+    "policies": 1,
+    "executions": 3,
+    "raw_events": 12,
+    "audit_log": 5,
+    "certificates": 0,
+    "trust_decisions": 0,
+    "detections": 0
+  },
+  "restored_counts": {
+    "tenants": 1,
+    "api_keys": 2,
+    "policies": 1,
+    "executions": 2,
+    "raw_events": 8,
+    "audit_log": 3,
+    "certificates": 0,
+    "trust_decisions": 0,
+    "detections": 0
+  },
+  "chains_primary_phase1": {
+    "pitr-drill-4bd06dd5": {
+      "valid": true,
+      "raw_events_checked": 8,
+      "raw_events_head_seq": 8,
+      "audit_log_checked": 3,
+      "audit_log_head_seq": 3,
+      "errors": []
+    }
+  },
+  "chains_primary_phase2": {
+    "pitr-drill-4bd06dd5": {
+      "valid": true,
+      "raw_events_checked": 12,
+      "raw_events_head_seq": 12,
+      "audit_log_checked": 5,
+      "audit_log_head_seq": 5,
+      "errors": []
+    }
+  },
+  "chains_restored": {
+    "pitr-drill-4bd06dd5": {
+      "valid": true,
+      "raw_events_checked": 8,
+      "raw_events_head_seq": 8,
+      "audit_log_checked": 3,
+      "audit_log_head_seq": 3,
+      "errors": []
+    }
+  },
+  "chains_valid": true,
+  "wal_segments_archived": 3,
+  "archiver": {
+    "archived_count": 4,
+    "failed_count": 0,
+    "last_archived_wal": "000000010000000000000003",
+    "last_failed_wal": null
+  },
+  "restored": {
+    "port": 55441,
+    "pg_is_in_recovery": false,
+    "timeline": 2,
+    "recovery_target_time": "2027-01-01 14:27:28.034061+00"
+  },
+  "recovered_in_recovery_false": true,
+  "recovery_log_excerpt": [
+    "2027-01-01 14:27:42.457 UTC [150] LOG:  starting point-in-time recovery to 2027-01-01 14:27:28.034061+00",
+    "2027-01-01 14:27:42.458 UTC [150] LOG:  starting backup recovery with redo LSN 0/2000028, checkpoint LSN 0/2000060, on timeline ID 1",
+    "2027-01-01 14:27:42.475 UTC [150] LOG:  restored log file \"000000010000000000000002\" from archive",
+    "2027-01-01 14:27:42.503 UTC [150] LOG:  redo starts at 0/2000028",
+    "2027-01-01 14:27:42.518 UTC [150] LOG:  restored log file \"000000010000000000000003\" from archive",
+    "2027-01-01 14:27:42.538 UTC [150] LOG:  consistent recovery state reached at 0/2000100",
+    "2027-01-01 14:27:42.556 UTC [150] LOG:  restored log file \"000000010000000000000004\" from archive",
+    "2027-01-01 14:27:42.571 UTC [150] LOG:  recovery stopping before commit of transaction 735, time 2027-01-01 14:27:29.326481+00",
+    "2027-01-01 14:27:42.571 UTC [150] LOG:  redo done at 0/30041A0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.06 s",
+    "2027-01-01 14:27:42.594 UTC [150] LOG:  restored log file \"000000010000000000000003\" from archive",
+    "2027-01-01 14:27:42.684 UTC [150] LOG:  archive recovery complete",
+    "2027-01-01 14:27:42.795 UTC [147] LOG:  database system is ready to accept connections"
+  ],
+  "assertions": [
+    {
+      "name": "primary_chains_valid_after_phase1",
+      "ok": true,
+      "detail": {
+        "pitr-drill-4bd06dd5": {
+          "valid": true,
+          "raw_events_checked": 8,
+          "raw_events_head_seq": 8,
+          "audit_log_checked": 3,
+          "audit_log_head_seq": 3,
+          "errors": []
+        }
+      }
+    },
+    {
+      "name": "primary_chains_valid_after_phase2",
+      "ok": true,
+      "detail": {
+        "pitr-drill-4bd06dd5": {
+          "valid": true,
+          "raw_events_checked": 12,
+          "raw_events_head_seq": 12,
+          "audit_log_checked": 5,
+          "audit_log_head_seq": 5,
+          "errors": []
+        }
+      }
+    },
+    {
+      "name": "phase1_seed_counts",
+      "ok": true,
+      "detail": {
+        "inserted": {
+          "executions": 2,
+          "raw_events": 8,
+          "audit_log": 3
+        },
+        "counts": {
+          "tenants": 1,
+          "api_keys": 2,
+          "policies": 1,
+          "executions": 2,
+          "raw_events": 8,
+          "audit_log": 3,
+          "certificates": 0,
+          "trust_decisions": 0,
+          "detections": 0
+        }
+      }
+    },
+    {
+      "name": "phase2_committed_on_primary_after_target",
+      "ok": true,
+      "detail": {
+        "phase2_inserted": {
+          "executions": 1,
+          "raw_events": 4,
+          "audit_log": 2
+        },
+        "delta": {
+          "tenants": 0,
+          "api_keys": 0,
+          "policies": 0,
+          "executions": 1,
+          "raw_events": 4,
+          "audit_log": 2,
+          "certificates": 0,
+          "trust_decisions": 0,
+          "detections": 0
+        }
+      }
+    },
+    {
+      "name": "restored_chains_valid",
+      "ok": true,
+      "detail": {
+        "pitr-drill-4bd06dd5": {
+          "valid": true,
+          "raw_events_checked": 8,
+          "raw_events_head_seq": 8,
+          "audit_log_checked": 3,
+          "audit_log_head_seq": 3,
+          "errors": []
+        }
+      }
+    },
+    {
+      "name": "restored_counts_equal_phase1",
+      "ok": true,
+      "detail": {
+        "diff_vs_phase1": {}
+      }
+    },
+    {
+      "name": "phase2_rows_absent_from_restored",
+      "ok": true,
+      "detail": {
+        "restored": {
+          "executions": 2,
+          "raw_events": 8,
+          "audit_log": 3
+        },
+        "phase1": {
+          "executions": 2,
+          "raw_events": 8,
+          "audit_log": 3
+        },
+        "phase2": {
+          "executions": 3,
+          "raw_events": 12,
+          "audit_log": 5
+        }
+      }
+    },
+    {
+      "name": "tenant_present_in_restored",
+      "ok": true,
+      "detail": {
+        "tenant": "pitr-drill-4bd06dd5"
+      }
+    },
+    {
+      "name": "restored_left_recovery",
+      "ok": true,
+      "detail": {
+        "pg_is_in_recovery": false
+      }
+    },
+    {
+      "name": "recovery_stopped_at_target_time",
+      "ok": true,
+      "detail": {
+        "matched_lines": [
+          "2027-01-01 14:27:42.571 UTC [150] LOG:  recovery stopping before commit of transaction 735, time 2027-01-01 14:27:29.326481+00"
+        ]
+      }
+    },
+    {
+      "name": "wal_segments_archived",
+      "ok": true,
+      "detail": {
+        "count": 3,
+        "archived_count": 4,
+        "failed_count": 0,
+        "last_archived_wal": "000000010000000000000003",
+        "last_failed_wal": null
+      }
+    },
+    {
+      "name": "archiver_no_failures",
+      "ok": true,
+      "detail": {
+        "archived_count": 4,
+        "failed_count": 0,
+        "last_archived_wal": "000000010000000000000003",
+        "last_failed_wal": null
+      }
+    }
+  ],
+  "ok": true,
+  "duration_seconds": 45.85,
+  "notes": [
+    "Throwaway local Docker drill: PostgreSQL 16 primary with WAL archiving -> phase-1 seed -> pg_basebackup -> target time T -> phase-2 seed -> pg_switch_wal -> primary stopped -> base backup restored into a second data dir with recovery.signal + restore_command + recovery_target_time = T + recovery_target_action = promote -> restored instance verified through backend.app.evidence.chain.verify_all_chains.",
+    "The base backup is taken AFTER phase 1 and BEFORE the recovery target T / phase 2: a base backup taken after the target time cannot be recovered to that target \u2014 a drill variant with pg_basebackup after phase 2 failed with FATAL: recovery ended before configured recovery target was reached (PG 16.16); its pages would also already hold post-target rows.",
+    "Restored state must equal the phase-1 counts (phase-2 rows absent) and verify_all_chains must report valid=true on the restored instance.",
+    "Local single-node drill only; durable archive storage, archive_timeout/retention and managed-PostgreSQL PITR remain operator responsibilities (see DISASTER_RECOVERY.md)."
+  ],
+  "cleanup": {
+    "kept": false,
+    "container_removed": true,
+    "archive_volume_removed": true
+  }
+}
