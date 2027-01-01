@@ -1,6 +1,6 @@
 # AegisTrace — Agent Kanban Control Pane
 
-_Updated: 2027-01-01 23:25 IST (v0.10.0 — pass 1 merged & pushed to `origin/main` at `bb460da`; CI **green 7/7** on a41ba9a / 28b80c7 / bb460da; release tag v0.10.0 still points at `a41ba9a` — re-tag/v0.10.1 needs approval; Startup Lifecycle Audit phase: scans clean, independent reviewers dispatched) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
+_Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent security+correctness reviewers raised 17 findings (16 unique: 1 high, 3 medium, 12 low), all fixed in `745d040`; clean-tree 206 tests; live E2E PASSED incl. execution-detail regression check; docs/security/V0.10-AUDIT.md; push + tag v0.10.1 pending approval) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
 
 ## Active Work Items
 
@@ -15,6 +15,7 @@ _Updated: 2027-01-01 23:25 IST (v0.10.0 — pass 1 merged & pushed to `origin/ma
 | 007 | Live provider smoke tests | unassigned | **blocked** | — | sandbox credentials | `INTEGRATIONS.md` |
 | 008 | Independent pen test / compliance | external auditor | **blocked** | — | external auditor sign-off | `docs/security/V0.9-SECURITY-REVIEW.md` |
 | 009 | Tuned co-located PostgreSQL benchmark | pg-perf-work (sa-2) | **merged** | `main` | 2,400-event probe × 2 pool configs: 0 errors, chains valid | `.ecc/handoffs/card-009-result.md` |
+| 010 | v0.10.1 audit remediation (independent review fixes) | coordinator + fresh-context reviewers | **merged** | `main` (`745d040`) | clean-tree 206 tests, E2E PASSED, bench smoke exit 0, scans clean | `docs/security/V0.10-AUDIT.md` |
 
 ## Board State Summary
 - **Merged**: 4 (001 v0.9.3; 004, 006, 009 v0.10.0 — pushed to `origin/main` `a41ba9a`, tagged + released `v0.10.0` Latest)
@@ -27,7 +28,7 @@ _Updated: 2027-01-01 23:25 IST (v0.10.0 — pass 1 merged & pushed to `origin/ma
 |---|---|---|---|
 | 007 | unassigned | No live AI provider credentials | Founder provisions sandbox keys (env-gated, never committed) |
 | 008 | external auditor | Requires paid external engagement | Founder approves audit procurement |
-| pass 1 | coordinator | Tag `v0.10.0` (→ `a41ba9a`) predates the clean re-signed manifest (`b428b3d`) and docs on `origin/main` (`bb460da`) | Founder approval to re-point `v0.10.0` tag/release to `bb460da` or tag `v0.10.1` (CI is green on all heads) |
+| pass 1 / v0.10.1 | coordinator | Tag `v0.10.0` (→ `a41ba9a`) predates clean manifest + v0.10.1 audit fixes; `745d040` + manifest commit are local, unpushed | Founder approval to push and tag `v0.10.1` (supersedes v0.10.0 tag mismatch; CI green on all previous heads) |
 
 ## Evidence Links
 - v0.10.0 commits: `d43dc48` · `431e6f8` · `a2bc8ba` · `ffa6bc2` · `6a88157` · `a41ba9a` (test-race fix) · `878c0a6` · `b428b3d` (clean re-signed manifest)

@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
-  "version": "0.10.0",
-  "updated_at": "2027-01-01T23:25:00+05:30",
+  "version": "0.10.1",
+  "updated_at": "2027-01-02T02:40:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -215,6 +215,24 @@
         "BENCHMARK_METHODOLOGY.md (append co-located subsection only)",
         ".ecc/handoffs/card-009-result.md"
       ]
+    },
+    {
+      "id": "aegistrace-card-010",
+      "title": "v0.10.1 audit remediation \u2014 independent review fixes (console CopyableHash, OTel hardening, bench/PITR/capture tooling)",
+      "owner": "coordinator (integrator) with fresh-context reviewers; implementer: coordinator",
+      "state": "merged",
+      "branch": "main",
+      "size": "M",
+      "priority": "p0 (high finding)",
+      "created_at": "2027-01-02T00:30:00+05:30",
+      "completed_at": "2027-01-02T02:40:00+05:30",
+      "evidence": [
+        "docs/security/V0.10-AUDIT.md (17 findings raised, 16 unique, all fixed)",
+        "frontend/components/CopyableHash.tsx (\"use client\") + ui.tsx removal + e2e.mjs execution-detail check",
+        "backend/app/observability/otel.py sanitize_endpoint + MAX_SPAN_PATH_CHARS + main.py warning/log sanitisation; OPERATIONS.md \u00a78",
+        "benchmarks/pg_colocated_bench.py redact_cmd + per-run credentials + threaded flags + observed metadata; scripts/pg_pitr_drill.py non-raising diagnostics; capture-evidence.mjs fixes",
+        "backend/tests/test_otel.py (+3), backend/tests/test_tooling_audit.py (+4); clean-tree 206 passed; live E2E PASSED"
+      ]
     }
   ],
   "next_release": "0.10.0",
@@ -242,6 +260,15 @@
     ],
     "ci": "GREEN: 53157798231 (a41ba9a), 53159652838 (28b80c7), 53161160400 (bb460da) \u2014 7/7 jobs success each (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan); 53157801781 Graph Update success",
     "tag_release": "v0.10.0 tag -> a41ba9a (annotated eea28da; predates clean manifest b428b3d); release AegisTrace v0.10.0 created; recommendation: re-point tag or v0.10.1 \u2014 needs founder approval",
-    "lifecycle_lane": "Startup Lifecycle scope guard: existing product \u2192 Test/Audit/Validate/Improve lane; Audit scans (2027-01-01): semgrep p/python + p/typescript clean, gitleaks 15 commits no leaks, bandit medium 2\u00d7 B108 benign (container-internal /tmp); independent security+correctness reviewers dispatched (deleg_6409382e)"
+    "lifecycle_lane": "Startup Lifecycle scope guard: existing product \u2192 Test/Audit/Validate/Improve lane; Audit scans (2027-01-01): semgrep p/python + p/typescript clean, gitleaks 15 commits no leaks, bandit medium 2\u00d7 B108 benign (container-internal /tmp); independent security+correctness reviewers dispatched (deleg_6409382e)",
+    "audit": {
+      "performed_at": "2027-01-01/02",
+      "method": "semgrep p/python + p/typescript (0 findings); gitleaks v0.9.3..HEAD 15 commits (no leaks); bandit -ll clean after 2 reviewed-benign container /tmp B108 # nosec; ruff clean; 2 fresh-context read-only reviewer subagents (security + correctness, deleg_6409382e, ~88 min)",
+      "findings": "17 raised (6 security + 11 correctness, CopyableHash by both) = 16 unique: 1 high, 3 medium, 12 low; all verified against code, all fixed in v0.10.1; 0 rejected",
+      "report": "docs/security/V0.10-AUDIT.md",
+      "high_fix": "console /app/executions/[id] rendered an onClick handler from a Server Component (CopyableHash in ui.tsx) -> moved to components/CopyableHash.tsx (\"use client\"); E2E regression check added; live E2E PASSED (37 ok checks)",
+      "reverify": "clean worktree at 745d040: 206 backend tests passed (SQLite); frontend lint 0 errors + build; bench harness smoke exit 0 with non-default flags + redacted secrets + observed /healthz version; PG16 198+1 skipped at v0.10.0 (v0.10.1 backend changes covered by SQLite suite; CI postgres job on push)"
+    },
+    "version_0101": "745d040 (code+docs audit remediation, local main); manifest commit follows; push + tag v0.10.1 pending founder approval"
   }
 }
