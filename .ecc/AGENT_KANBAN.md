@@ -17,7 +17,7 @@ _Updated: 2027-01-01 (v0.10.0 — pass 1 merged to `main` & pushed at `a41ba9a`;
 | 009 | Tuned co-located PostgreSQL benchmark | pg-perf-work (sa-2) | **merged** | `main` | 2,400-event probe × 2 pool configs: 0 errors, chains valid | `.ecc/handoffs/card-009-result.md` |
 
 ## Board State Summary
-- **Merged**: 4 (001 v0.9.3; 004, 006, 009 v0.10.0 — local `main`, push pending approval)
+- **Merged**: 4 (001 v0.9.3; 004, 006, 009 v0.10.0 — pushed to `origin/main` `a41ba9a`, tagged + released `v0.10.0` Latest)
 - **Running / Review**: 0 · **Ready**: 0 · **Backlog**: 3 (002, 003, 005) · **Blocked**: 2 (007, 008 — external)
 - **Pass 1 (v0.10)**: branch `team/v0.10-orchestration` → rebased on `main` (c1c9a2c) → ff-merged to `main`; three parallel subagents, disjoint file ownership, single integrator
 

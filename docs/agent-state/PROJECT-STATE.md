@@ -6,8 +6,8 @@ it after completing a meaningful task._
 ## Current phase
 
 **v0.10.0 — team-orchestration pass 1: OpenTelemetry OTLP/HTTP export, PostgreSQL PITR/WAL-archive
-drill, co-located PostgreSQL benchmark + pool-sizing validation — COMPLETE (verified locally;
-push/CI pending approval).**
+drill, co-located PostgreSQL benchmark + pool-sizing validation — COMPLETE (verified locally,
+pushed to origin/main as `a41ba9a`, tagged/released `v0.10.0`; CI run `53157798231`).**
 Report: `docs/reports/V0.10-REPORT.md`; self-review: `docs/agent-state/V0.10-REVIEW.md`; board:
 `.ecc/agent-kanban.json` + `.ecc/AGENT_KANBAN.md`; card handoffs: `.ecc/handoffs/card-00{4,6,9}-result.md`.
 Previous: `docs/reports/V0.9-REPORT.md`, `docs/reports/V0.8-REPORT.md`. Inventory:
