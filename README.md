@@ -14,6 +14,16 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.9.1 (added on top of v0.9)
+
+| Area | Capability |
+|---|---|
+| **PostgreSQL deadlock fix** | `pg_advisory_xact_lock` serialises chain appends per tenant instead of FK-conflicting `tenants` row locks; verified with 2,400 events on async PG stack (0 errors, chains valid) |
+| **Docker Compose validated** | Full stack (`postgres`, `backend`, `worker`, `frontend`) runs healthy; Playwright E2E passes against it |
+| **Container hardening** | `.dockerignore` excludes local signing keys/data; backend image installs `[postgres]` extra; frontend drops npm & upgrades Alpine; Trivy HIGH/CRITICAL clean |
+| **Frontend fixes** | UTC `fmtDate` (fixes React hydration mismatch), AttackBench results bundled, deps upgraded (Next 16.4.5, sharp 0.35.6, ...) |
+| **Scanners** | Semgrep clean, gitleaks clean (`.gitleaks.toml`), pip-audit clean, `.trivyignore` justified |
+
 ## What's in v0.9 (added on top of v0.8)
 
 | Area | Capability |

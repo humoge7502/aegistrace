@@ -66,3 +66,54 @@ def test_concurrent_ingest_keeps_chains_valid(client, provisioned):
     assert sorted(seqs) == list(range(1, len(rows) + 1))
     assert chains["raw_events"]["head_seq"] == len(rows)
     assert audit_count == 0  # ingestion without admin actions writes no audit rows
+
+
+def test_locked_tenant_uses_advisory_lock_on_postgresql_and_write_lock_on_sqlite(monkeypatch):
+    """Regression: PostgreSQL must serialise chain appends with a transaction-scoped
+    advisory lock rather than a tenants row lock; mixing child-table FK KEY SHARE locks
+    with tenants FOR UPDATE caused deadlocks under concurrent API/worker traffic."""
+    from backend.app.evidence import chain
+
+    class FakeDialect:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    class FakeBind:
+        def __init__(self, name: str) -> None:
+            self.dialect = FakeDialect(name)
+
+    class FakeSession:
+        def __init__(self, dialect: str, tenant) -> None:
+            self.bind = FakeBind(dialect)
+            self.tenant = tenant
+            self.executed = []
+
+        def get_bind(self):
+            return self.bind
+
+        def flush(self):
+            self.executed.append(("flush",))
+
+        def execute(self, stmt, params=None):
+            self.executed.append((str(stmt), params))
+
+            class _Result:
+                def __init__(self, v):
+                    self._v = v
+                def scalar_one(self):
+                    return self._v
+                def execution_options(self, **kw):
+                    return self
+            return _Result(self.tenant)
+
+    tid = uuid.uuid4()
+    tenant = object()
+    pg = FakeSession("postgresql", tenant)
+    assert chain._locked_tenant(pg, tid) is tenant
+    assert any("pg_advisory_xact_lock" in str(entry[0]) for entry in pg.executed)
+    assert not any("update" in str(entry[0]).lower() for entry in pg.executed)
+
+    sq = FakeSession("sqlite", tenant)
+    assert chain._locked_tenant(sq, tid) is tenant
+    assert any(entry[0] == "flush" for entry in sq.executed)
+    assert any("update" in str(entry[0]).lower() for entry in sq.executed)

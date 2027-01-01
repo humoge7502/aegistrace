@@ -37,14 +37,16 @@ def _key_dict(row: models.ApiKey) -> dict:
 
 
 def _active_admin_count(db: Session, tenant_id: uuid.UUID) -> int:
-    rows = db.execute(
-        select(models.ApiKey).where(
+    from sqlalchemy import func
+    now = models.utcnow()
+    return int(db.execute(
+        select(func.count()).select_from(models.ApiKey).where(
             models.ApiKey.tenant_id == tenant_id,
             models.ApiKey.role == Role.ADMIN,
             models.ApiKey.revoked_at.is_(None),
+            (models.ApiKey.expires_at.is_(None)) | (models.ApiKey.expires_at > now),
         )
-    ).scalars().all()
-    return sum(1 for r in rows if r.expires_at is None or r.expires_at > models.utcnow())
+    ).scalar_one() or 0)
 
 
 @router.get("/auth/keys", tags=["admin"])
@@ -98,9 +100,13 @@ def rotate_api_key(ident: str, request: Request, approval_id: str | None = None,
     approval_service.guard(db, auth, request, "key.rotate", {"key_id": str(row.id)},
                            approval_id=approval_id)
     tenant = db.get(models.Tenant, tenant_id)
-    active_keys = len(db.execute(
-        select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id,
-                                      models.ApiKey.revoked_at.is_(None))).all())
+    from sqlalchemy import func
+    active_keys = int(db.execute(
+        select(func.count()).select_from(models.ApiKey).where(
+            models.ApiKey.tenant_id == tenant_id,
+            models.ApiKey.revoked_at.is_(None),
+        )
+    ).scalar_one() or 0)
     cap_error = entitlements.check_limit(tenant, "api_keys_max", active_keys + 1)
     if cap_error:
         raise HTTPException(status_code=402, detail=cap_error)

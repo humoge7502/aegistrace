@@ -688,9 +688,13 @@ def create_api_key(body: ApiKeyCreateIn, request: Request, db: Session = Depends
     require_role(auth, minimum=Role.ADMIN)
     tenant_id = tenant_uuid(auth)
     tenant = db.get(models.Tenant, tenant_id)
-    active_keys = len(db.execute(
-        select(models.ApiKey.id).where(models.ApiKey.tenant_id == tenant_id,
-                                      models.ApiKey.revoked_at.is_(None))).all())
+    active_keys = int(db.execute(
+        select(func.count()).select_from(models.ApiKey).where(
+            models.ApiKey.tenant_id == tenant_id,
+            models.ApiKey.revoked_at.is_(None),
+            (models.ApiKey.expires_at.is_(None)) | (models.ApiKey.expires_at > models.utcnow()),
+        )
+    ).scalar_one() or 0)
     cap_error = entitlements.check_limit(tenant, "api_keys_max", active_keys + 1)
     if cap_error:
         raise HTTPException(status_code=402, detail=cap_error)

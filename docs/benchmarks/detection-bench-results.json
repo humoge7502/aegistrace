@@ -21,7 +21,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 31.94
+      "elapsed_ms": 37.32
     },
     {
       "id": "prompt-injection-metadata",
@@ -42,7 +42,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 37.86
+      "elapsed_ms": 30.64
     },
     {
       "id": "dependency-substitution",
@@ -63,7 +63,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 30.84
+      "elapsed_ms": 27.56
     },
     {
       "id": "model-routing-change",
@@ -84,7 +84,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 14.65
+      "elapsed_ms": 16.65
     },
     {
       "id": "tool-misuse",
@@ -105,7 +105,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 27.42
+      "elapsed_ms": 30.18
     },
     {
       "id": "privilege-boundary",
@@ -133,7 +133,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 28.9
+      "elapsed_ms": 31.58
     },
     {
       "id": "exfiltration-indicator",
@@ -154,7 +154,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 97.81
+      "elapsed_ms": 32.79
     },
     {
       "id": "mcp-unattested",
@@ -175,7 +175,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 54.26
+      "elapsed_ms": 54.35
     },
     {
       "id": "replay-duplicate",
@@ -196,7 +196,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 28.14
+      "elapsed_ms": 18.39
     },
     {
       "id": "policy-bypass",
@@ -217,7 +217,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 46.67
+      "elapsed_ms": 33.6
     },
     {
       "id": "behaviour-loop",
@@ -238,7 +238,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 41.29
+      "elapsed_ms": 42.79
     },
     {
       "id": "prompt-provenance-change",
@@ -259,7 +259,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 51.34
+      "elapsed_ms": 27.95
     },
     {
       "id": "self-rerun-claim",
@@ -280,7 +280,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 48.66
+      "elapsed_ms": 28.13
     },
     {
       "id": "remote-mcp-transport",
@@ -308,7 +308,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 35.8
+      "elapsed_ms": 31.37
     },
     {
       "id": "benign-clean",
@@ -361,7 +361,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "accuracy": 1.0,
-    "detection_processing_ms_median": 37.86,
-    "detection_processing_ms_max": 97.81
+    "detection_processing_ms_median": 31.37,
+    "detection_processing_ms_max": 54.35
   }
 }

@@ -117,7 +117,16 @@ for (const [path, heading] of pages) {
 // 3. detection triage via the UI
 await seedDetection();
 await page.goto(`${BASE}/app/security`, { waitUntil: "domcontentloaded" });
-const row = page.locator("li", { hasText: "AT-D002" }).first();
+// In deployments with async ingestion (`AEGISTRACE_INGEST_ASYNC=true`) the batch is
+// queued (202) and processed by a worker; poll briefly until the detection is visible.
+let row = page.locator("li", { hasText: "AT-D002" }).first();
+const deadline = Date.now() + 15000;
+while (Date.now() < deadline) {
+  if (await row.isVisible().catch(() => false)) break;
+  await page.waitForTimeout(500);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  row = page.locator("li", { hasText: "AT-D002" }).first();
+}
 await row.waitFor({ timeout: 15000 });
 check("seeded detection visible in Security Centre", await row.isVisible());
 await row.getByRole("button", { name: "false positive" }).click();

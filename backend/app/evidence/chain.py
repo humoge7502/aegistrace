@@ -21,7 +21,7 @@ import hashlib
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from backend.app.core.crypto import canonical_json
@@ -70,21 +70,32 @@ def _audit_fields(row: models.AuditLog) -> dict:
 
 
 def _locked_tenant(session: Session, tenant_id: uuid.UUID) -> models.Tenant:
-    """Fetch the tenant row holding a write lock on it for the rest of the transaction.
+    """Fetch the tenant row while serialising chain appends per tenant.
 
-    A no-op UPDATE is issued *before* reading the row: on SQLite it forces the deferred
-    transaction to acquire the database write lock so concurrent appends serialize
-    (other writers wait per busy_timeout); on PostgreSQL the UPDATE takes the row lock,
-    just like SELECT ... FOR UPDATE. Without this, concurrent writers read the same
-    chain head and produce duplicate sequence numbers / broken prev_hash links
-    (reproduced by benchmarks/load_test.py under 8 concurrent clients).
+    PostgreSQL: use a transaction-scoped advisory lock keyed by the tenant id
+    (``pg_advisory_xact_lock``) instead of row locks on ``tenants``. Why:
+    every child table (``raw_events``, ``audit_log``, ``ingest_jobs``, ...) has a
+    foreign key to ``tenants``, so INSERTs acquire ``FOR KEY SHARE`` on the tenant
+    row; combined with ``SELECT ... FOR UPDATE`` / concurrent ``UPDATE`` on the same
+    row that produces FK-lock deadlocks under concurrent API + worker traffic
+    (reproduced on PostgreSQL 16 in the Docker Compose stack). The advisory lock has
+    no FK interaction, serialises chain writers cleanly per tenant and releases
+    automatically at commit/rollback. The tenant row is then refreshed
+    (``populate_existing=True``) to read the latest committed chain head.
 
-    `populate_existing=True` refreshes an instance already loaded in the session's
-    identity map (e.g. `session.get(Tenant, ...)` earlier in the request) so the head
-    read here is the committed value, not a stale cached one. Pending changes to the
-    tenant row (org settings, plan, retention floor) are flushed first: they must be
-    visible to (and not discarded by) the refresh, and on SQLite that flush itself
-    takes the write lock."""
+    SQLite: flush and issue a no-op UPDATE to force the database write lock before
+    reading the chain head (other writers wait per busy_timeout)."""
+    dialect = session.get_bind().dialect.name
+    if dialect == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:tenant_key, 0))"),
+            {"tenant_key": str(tenant_id)},
+        )
+        return session.execute(
+            select(models.Tenant).where(models.Tenant.id == tenant_id)
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+
     session.flush()
     session.execute(
         update(models.Tenant)
@@ -94,7 +105,6 @@ def _locked_tenant(session: Session, tenant_id: uuid.UUID) -> models.Tenant:
     )
     return session.execute(
         select(models.Tenant).where(models.Tenant.id == tenant_id)
-        .with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one()
 

@@ -11,16 +11,16 @@
     "total_events": 1600
   },
   "results": {
-    "ingest_events_per_second": 244.9,
-    "ingest_wall_seconds": 6.53,
-    "execution_avg_ms": 32.57,
-    "execution_p95_ms": 53.96,
-    "compromise_propagation_ms": 402.19,
+    "ingest_events_per_second": 227.8,
+    "ingest_wall_seconds": 7.02,
+    "execution_avg_ms": 35.02,
+    "execution_p95_ms": 48.26,
+    "compromise_propagation_ms": 313.76,
     "propagation_affected_executions": 200,
     "propagation_invalidated_outputs": 200,
     "propagation_revoked_certificates": 200,
-    "impact_query_ms": 53.22,
-    "db_size_mb": 3.7
+    "impact_query_ms": 66.45,
+    "db_size_mb": 4.32
   },
   "note": "Single-machine SQLite numbers; PostgreSQL deployment and HTTP overhead are expected to differ. Reproducible: python benchmarks/perf_benchmark.py"
 }

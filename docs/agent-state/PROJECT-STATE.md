@@ -1,19 +1,23 @@
 # AegisTrace — Project State
 
-_Updated: 2027-01-01 (v0.9.0). Every agent must read this file before modifying code, and update
+_Updated: 2027-01-01 (v0.9.1). Every agent must read this file before modifying code, and update
 it after completing a meaningful task._
 
 ## Current phase
 
-**v0.9.0 — security hardening, observability, detections v1.1, Provenance Explorer, evidence
-verify-full, SDK spool robustness, Docker frontend fix — COMPLETE (verified locally).**
-Report: `docs/reports/V0.9-REPORT.md`. Previous: `docs/reports/V0.8-REPORT.md`. Inventory:
-`IMPLEMENTATION-INVENTORY.md`. Release manifest (DSSE): `docs/releases/` (0.9.0).
+**v0.9.1 — full Docker Compose + PostgreSQL 16 validation, PostgreSQL chain-append deadlock fix
+(advisory lock), container hardening (`.dockerignore`, postgres extra, standalone HOSTNAME, npm
+removal, Alpine upgrade), frontend dependency upgrades + UTC hydration fix, scanner clean
+(semgrep/gitleaks/pip-audit/trivy) — COMPLETE (verified locally).**
+Report: `docs/reports/V0.9-REPORT.md` (incl. §6 addendum). Previous: `docs/reports/V0.9-REPORT.md`
+v0.9.0, `docs/reports/V0.8-REPORT.md`. Inventory: `IMPLEMENTATION-INVENTORY.md`.
 
-Gates green on the build machine (2027-01-01): SQLite: **161 backend tests**; TS SDK 20/20
-(19 unit + 1 skipped); migration gate zero drift; ruff, bandit -ll, secret scan; SBOM 0.9.0
-(47 components); AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; frontend
-lint clean + production build (including `/app/graph`); DSSE offline verification.
+Gates green on the build machine (2027-01-01): SQLite **162 backend tests** (87% coverage);
+TS SDK 20/20 (19 unit + 1 skipped); migration gate zero drift; ruff, bandit -ll, secret scan,
+semgrep (0 findings), gitleaks (clean), pip-audit (clean), Trivy HIGH/CRITICAL images clean;
+AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; frontend lint clean + build;
+Docker Compose full stack healthy + Playwright E2E 34/34 against live stack; PG async load
+probe 2,400 events / 0 errors / chains valid (325 ev/s); DSSE offline verification.
 
 ## Architecture snapshot (v0.3)
 

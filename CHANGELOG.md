@@ -2,6 +2,59 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.9.1] — 2027-01-01
+
+### Fixed — production bugs found by full Docker Compose + PostgreSQL validation
+- **PostgreSQL chain-append deadlock (HIGH)**: concurrent async API enqueues + worker
+  ingestion deadlocked on `tenants` row locks (FK `FOR KEY SHARE` locks from child tables
+  conflicted with `SELECT ... FOR UPDATE` / no-op `UPDATE` on `tenants`). `_locked_tenant`
+  now uses a transaction-scoped PostgreSQL advisory lock (`pg_advisory_xact_lock(hashtextextended(tenant_id, 0))`)
+  and a plain refreshed `SELECT` on PostgreSQL; SQLite keeps the WAL write-lock path.
+  Verified: 2,400 events, 8 concurrent clients, async PG queue — 0 errors, 120/120 jobs
+  done, raw+audit chains valid (see `docs/reports/V0.9-REPORT.md` addendum). Regression test
+  added in `test_concurrency.py`.
+- **Backend image missing PostgreSQL driver**: `deploy/Dockerfile.backend` installed
+  `./backend` without the `[postgres]` extra, crashing at startup in Docker Compose
+  (`ModuleNotFoundError: psycopg`). Now installs `./backend[postgres]` and upgrades
+  pip/setuptools/urllib3.
+- **Backend image leaked local signing key**: `docker build` had no `.dockerignore`, so
+  `backend/keys/at_ed25519.pem` (local dev key, untracked) was copied into the image
+  (Trivy HIGH secret finding). Added root `.dockerignore` excluding keys, data, VCS,
+  venvs and caches.
+- **Frontend container build & health**: `deploy/Dockerfile.frontend` now drops npm
+  (removes bundled `node-tar` CVEs from runtime), upgrades Alpine base packages (busybox
+  CVEs), and compose sets `HOSTNAME=0.0.0.0` (Next.js standalone binds `$HOSTNAME`, which
+  Docker sets to the container id, making in-container healthchecks fail). Worker inherits
+  the backend HTTP healthcheck, so compose now overrides it with a PID-liveness check.
+- **AttackBench page in container**: reads `frontend/benchmarks/attackbench-results.json`
+  (bundled copy) with fallback to `docs/benchmarks/...`; previously 404'd in Docker builds.
+- **Hydration mismatch (React #418)**: `fmtDate` used local-time getters while servers run
+  UTC; now formats deterministic UTC timestamps.
+- **Async E2E race**: browser E2E now polls for worker-processed detections when
+  `AEGISTRACE_INGEST_ASYNC=true`.
+
+### Changed
+- Frontend dependencies upgraded to close Trivy HIGH findings: Next 16.4.5, sharp 0.35.6,
+  brace-expansion 5.1.6, cross-spawn 7.1.2, semver 7.8.6, source-map-js 1.3.0.
+- `benchmarks/load_test.py` supports async ingestion (accepts 200/202, polls job completion
+  before chain verification).
+- Added `.trivyignore` with a documented justification for CVE-2025-47273 (Trivy reports
+  pip's vendored SBOM `setuptools@70.3.0`; the installed setuptools is 84.2.1).
+- Added `.gitleaks.toml` allowlisting the public RFC 6238 test vector in `test_mfa.py`.
+- Semgrep clean: parameterized PostgreSQL `statement_timeout` via libpq connect options,
+  SQL `COUNT()` instead of `len(all())`, bootstrap key written once to stderr rather than
+  the structured logger.
+
+### Verified
+- Docker Compose full stack (`postgres:16-alpine`, `backend`, `worker`, `frontend`):
+  all 4 healthy; `/readyz` ready v0.9.1; Playwright E2E **34/34 passed** against the live
+  stack (including `/app/graph`, AttackBench, async detection triage, investigations,
+  password login, TOTP MFA, session revoke).
+- 2,400-event async PG load probe: 0 errors, chains valid, 325 ev/s, p50 385 ms, p95 869 ms.
+- Backend coverage: 87% (6,172 statements, 803 missed); 162 backend tests.
+- Trivy (HIGH/CRITICAL): backend image clean; frontend image clean after fixes.
+- Gitleaks: no leaks. pip-audit: no known vulnerabilities. Semgrep: 0 findings.
+
 ## [0.9.0] — 2027-01-01
 
 ### Security & concurrency

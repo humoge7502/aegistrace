@@ -58,6 +58,11 @@ services:
         condition: service_healthy
     volumes:
       - keys:/keys
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os; os.kill(1, 0)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   frontend:
     build:
@@ -65,6 +70,10 @@ services:
       dockerfile: ../deploy/Dockerfile.frontend
     environment:
       AEGISTRACE_API_URL: http://backend:8420
+      # Next.js standalone server binds to $HOSTNAME; Docker injects the container id
+      # by default, so bind explicitly to all interfaces for in-container probes.
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
     depends_on:
       - backend
     ports:

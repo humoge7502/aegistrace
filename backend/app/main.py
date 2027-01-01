@@ -40,7 +40,7 @@ from backend.app.domain import models
 from backend.app.evidence import keys as key_service
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 
 
 @contextlib.asynccontextmanager
@@ -77,7 +77,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ))
             db.add(models.Policy(tenant_id=tenant.id, name="default", rules={}, is_default=True))
             db.commit()
-            logger.warning("BOOTSTRAP ADMIN API KEY (store it now; shown once): %s", bootstrap_key)
+            if not settings.bootstrap_key:
+                # Shown once on stdout/stderr for first-run setup only; not written through
+                # the structured logger so the generated key is never captured by log collectors.
+                import sys
+                sys.stderr.write(
+                    "BOOTSTRAP ADMIN API KEY (store it now; shown once): "
+                    f"{bootstrap_key}\n"
+                )
+                sys.stderr.flush()
             logger.warning("=" * 60)
         else:
             db.commit()

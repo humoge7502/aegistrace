@@ -59,22 +59,57 @@ async def _worker(client: httpx.AsyncClient, url: str, api_key: str, worker_id: 
             resp = await client.post(f"{url}/api/v1/events/batch", headers=headers,
                                      json={"events": events})
             status = resp.status_code
+            if status == 202:
+                try:
+                    job_id = resp.json().get("job_id")
+                    if job_id:
+                        out["queued_jobs"].append(job_id)
+                except Exception:
+                    pass
         except Exception as exc:  # noqa: BLE001 - counted as a failed request
             out["error_samples"].append(type(exc).__name__)
         elapsed_ms = (time.perf_counter() - started) * 1000
         out["latencies"].append(elapsed_ms)
         out["requests"] += 1
-        if status == 200:
+        if status in (200, 202):
             out["events"] += len(events)
         else:
             out["errors"] += 1
             out["error_samples"].append(status)
 
 
+async def _wait_for_jobs(client: httpx.AsyncClient, url: str, api_key: str,
+                         job_ids: list[str], timeout_s: float = 120.0) -> int:
+    """Poll queued job ids until done/failed; returns number still pending."""
+    if not job_ids:
+        return 0
+    headers = {"X-API-Key": api_key}
+    deadline = time.perf_counter() + timeout_s
+    pending: set[str] = set(job_ids)
+    while pending and time.perf_counter() < deadline:
+        done: set[str] = set()
+        for jid in list(pending)[:50]:
+            try:
+                resp = await client.get(f"{url}/api/v1/ingest/jobs/{jid}", headers=headers)
+                if resp.status_code == 200:
+                    st = resp.json().get("status")
+                    if st in ("done", "failed"):
+                        done.add(jid)
+                elif resp.status_code == 404:
+                    done.add(jid)
+            except Exception:  # noqa: BLE001 - transient; retry on next poll
+                pass
+        pending -= done
+        if pending:
+            await asyncio.sleep(0.25)
+    return len(pending)
+
+
 async def run(args) -> dict:
     url = args.url.rstrip("/")
     run_id = uuid.uuid4().hex[:8]
-    out = {"latencies": [], "requests": 0, "events": 0, "errors": 0, "error_samples": []}
+    out = {"latencies": [], "requests": 0, "events": 0, "errors": 0,
+           "error_samples": [], "queued_jobs": []}
     limits = httpx.Limits(max_connections=args.workers * 2,
                           max_keepalive_connections=args.workers * 2)
     async with httpx.AsyncClient(timeout=90.0, limits=limits) as client:
@@ -84,6 +119,7 @@ async def run(args) -> dict:
             for w in range(args.workers)
         ])
         duration = time.perf_counter() - started
+        pending_after_enqueue = await _wait_for_jobs(client, url, args.api_key, out["queued_jobs"])
         chain = None
         try:
             verify = await client.get(f"{url}/api/v1/evidence/chain/verify",
@@ -124,6 +160,8 @@ async def run(args) -> dict:
         "chain_valid_after": chain.get("valid") if chain else None,
         "raw_events_checked": raw.get("checked"),
         "audit_valid_after": audit.get("valid"),
+        "async_jobs_queued": len(out["queued_jobs"]),
+        "async_jobs_still_pending": pending_after_enqueue,
     }
 
 
@@ -146,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    ok = summary["errors"] == 0 and summary["chain_valid_after"] is True
+    ok = (summary["errors"] == 0 and summary["chain_valid_after"] is True
+          and summary.get("async_jobs_still_pending", 0) == 0)
     return 0 if ok else 1
 
 

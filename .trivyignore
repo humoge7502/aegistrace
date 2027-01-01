@@ -1,0 +1,6 @@
+# Trivy ignore file with explicit, reviewed justifications.
+# CVE-2025-47273 (setuptools 70.3.0): Trivy reports this package from pip's bundled
+# CycloneDX SBOM (pip/_vendor/bom.cdx.json) rather than an installed package path.
+# The actual installed setuptools in the backend image is 84.2.1 (verified via
+# `python -m pip list` and `find / -iname '*setuptools*'`), which contains the fix.
+CVE-2025-47273

@@ -1,0 +1,11 @@
+# gitleaks configuration — allowlist documented public standards test vectors only.
+# No production or deployment secrets belong in this file or in the repository.
+
+[allowlist]
+description = "RFC 6238 public test vectors and explicitly documented dummy values"
+paths = [
+  '''^backend/tests/test_mfa\.py$''',
+]
+regexes = [
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+]

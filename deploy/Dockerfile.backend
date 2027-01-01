@@ -4,9 +4,10 @@ FROM python:3.13-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-COPY backend/pyproject.toml backend/README* ./backend/
+COPY backend/pyproject.toml ./backend/
 COPY sdk/pyproject.toml ./sdk/
-RUN pip install --no-cache-dir -e ./backend
+RUN pip install --no-cache-dir --upgrade pip setuptools urllib3 \
+    && pip install --no-cache-dir -e "./backend[postgres]"
 
 COPY backend ./backend
 COPY sdk ./sdk

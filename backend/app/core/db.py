@@ -44,6 +44,10 @@ def make_engine(database_url: str | None = None) -> Engine:
         kwargs["max_overflow"] = max(0, int(settings.db_max_overflow))
         kwargs["pool_timeout"] = max(1, int(settings.db_pool_timeout))
         kwargs["pool_recycle"] = max(60, int(settings.db_pool_recycle))
+        stmt_timeout_ms = int(settings.db_statement_timeout_ms)
+        if stmt_timeout_ms > 0:
+            # libpq startup option (validated integer; no SQL string interpolation)
+            kwargs["connect_args"] = {"options": f"-c statement_timeout={stmt_timeout_ms}"}
     engine = create_engine(url, **kwargs)
 
     if url.startswith("sqlite"):
@@ -60,17 +64,6 @@ def make_engine(database_url: str | None = None) -> Engine:
             except Exception:  # pragma: no cover - e.g. read-only or in-memory files
                 pass
             cursor.close()
-
-    elif url.startswith("postgresql") and int(settings.db_statement_timeout_ms) > 0:
-
-        @event.listens_for(engine, "connect")
-        def _pg_timeout(dbapi_conn, _record):  # pragma: no cover - driver hook
-            try:
-                cursor = dbapi_conn.cursor()
-                cursor.execute(f"SET statement_timeout TO {int(settings.db_statement_timeout_ms)}")
-                cursor.close()
-            except Exception:
-                pass
 
     return engine
 

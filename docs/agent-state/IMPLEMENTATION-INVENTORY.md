@@ -375,3 +375,28 @@ independent penetration test/audit, customer validation.
 **Counts after session:** SQLite 161 backend tests; TS SDK 20/20 (19 unit + 1 skipped);
 AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; migration `854c7eeb501f`
 zero drift; SBOM 0.9.0 (47 components); frontend lint clean + build includes `/app/graph`.
+
+
+### 2027-01-01 — v0.9.1 Docker Compose + PostgreSQL full-stack validation & fixes (COMPLETE — verified locally)
+
+Report addendum: `docs/reports/V0.9-REPORT.md` §6.
+
+Moved to **A (implemented + verified)**:
+- **Docker Compose full stack** (postgres:16-alpine, backend, worker, frontend) built and run
+  healthy; Playwright E2E **34/34** passed against the live stack; `/readyz` ready v0.9.1.
+- **PostgreSQL async load probe** (2,400 events, 8 workers, async queue): **0 errors**, 120/120
+  jobs done, raw+audit chains valid (2,652 raw events checked), 325.5 ev/s, p50 385 ms, p95 869 ms.
+- **PostgreSQL chain deadlock fix**: `_locked_tenant` uses `pg_advisory_xact_lock` on PG
+  (SQLite keeps write lock); regression test added (`test_concurrency.py`).
+- **Container hardening**: `.dockerignore` (fixes signing-key leak into image), backend installs
+  `[postgres]` extra, frontend `STANDALONE=1` + `HOSTNAME=0.0.0.0` + npm removed + apk upgrade;
+  compose worker healthcheck override; Trivy HIGH/CRITICAL clean for both images.
+- **Frontend**: Next 16.4.5 + deps upgraded; UTC `fmtDate` hydration fix; AttackBench results
+  bundled into `frontend/benchmarks/`; E2E async polling.
+- **Scanners**: semgrep 0 findings, gitleaks clean (allowlist), pip-audit clean, `.trivyignore`
+  justified (pip vendored SBOM false positive).
+- **Coverage measured**: 87% statements (6,172 total, 803 missed).
+
+**Counts after session:** SQLite **162** backend tests (87% coverage); TS SDK 20/20; AttackBench
+14/14; DetectionBench 14/14; migration zero drift; Docker Compose E2E 34/34; PG async probe
+2,400 events 0 errors; SBOM 0.9.1.

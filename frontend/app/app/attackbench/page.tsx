@@ -19,11 +19,17 @@ type AttackBenchReport = {
 
 export default async function AttackBenchPage() {
   let report: AttackBenchReport | null = null;
-  try {
-    const p = path.join(process.cwd(), "..", "docs", "benchmarks", "attackbench-results.json");
-    report = JSON.parse(await readFile(p, "utf-8")) as AttackBenchReport;
-  } catch {
-    report = null;
+  const candidates = [
+    path.join(process.cwd(), "benchmarks", "attackbench-results.json"),
+    path.join(process.cwd(), "..", "docs", "benchmarks", "attackbench-results.json"),
+  ];
+  for (const p of candidates) {
+    try {
+      report = JSON.parse(await readFile(p, "utf-8")) as AttackBenchReport;
+      break;
+    } catch {
+      /* try next candidate */
+    }
   }
 
   if (!report) {
