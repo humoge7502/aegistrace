@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
   "version": "0.10.0",
-  "updated_at": "2027-01-01T21:05:00+05:30",
+  "updated_at": "2027-01-01T21:12:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -228,7 +228,7 @@
     "completed_at": "2027-01-01T20:35:00+05:30",
     "result": "3/3 cards merged into main; pushed to origin/main (a41ba9a); tag + GitHub release v0.10.0 (Latest) with signed manifest/SBOM; CI run 53157798231",
     "concurrent_session_note": "another session committed console design pass 9d396ea on the team branch (same content as main c1c9a2c); integrator rebased onto main and ff-merged",
-    "merged_to_main": "a41ba9a (pushed to origin/main by concurrent session); local follow-ups 878c0a6, b428b3d pending push",
+    "merged_to_main": "28b80c7 (origin/main): d43dc48..28b80c7 incl. clean re-signed manifest b428b3d",
     "commits": [
       "d43dc48",
       "431e6f8",
@@ -240,6 +240,7 @@
       "878c0a6",
       "b428b3d"
     ],
-    "ci": "GitHub Actions CI for a41ba9a (53157798231) queued at handoff; local gates green"
+    "ci": "queued at handoff: 53157798231 (a41ba9a), 53157801781 (Graph Update), 53159652838 (28b80c7)",
+    "tag_release": "v0.10.0 tag -> a41ba9a (annotated eea28da; predates clean manifest b428b3d); release AegisTrace v0.10.0 created; recommendation: re-point tag or v0.10.1 \u2014 needs founder approval"
   }
 }

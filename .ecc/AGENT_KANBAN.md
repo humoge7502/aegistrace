@@ -1,6 +1,6 @@
 # AegisTrace — Agent Kanban Control Pane
 
-_Updated: 2027-01-01 (v0.10.0 — pass 1 merged to `main` & pushed at `a41ba9a`; 3 follow-up commits local pending push approval; CI queued) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
+_Updated: 2027-01-01 (v0.10.0 — pass 1 merged & pushed to `origin/main` at `28b80c7` incl. clean re-signed manifest `b428b3d`; release v0.10.0 created but its tag points at `a41ba9a` — re-tag/v0.10.1 needs approval; CI queued) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
 
 ## Active Work Items
 
@@ -27,7 +27,7 @@ _Updated: 2027-01-01 (v0.10.0 — pass 1 merged to `main` & pushed at `a41ba9a`;
 |---|---|---|---|
 | 007 | unassigned | No live AI provider credentials | Founder provisions sandbox keys (env-gated, never committed) |
 | 008 | external auditor | Requires paid external engagement | Founder approves audit procurement |
-| pass 1 | coordinator | Push of `878c0a6`, `b428b3d` (+ this docs commit) to origin/main; CI on `a41ba9a` queued; tag/release | Founder approval to push; then watch CI 53157798231 |
+| pass 1 | coordinator | Tag `v0.10.0` (→ `a41ba9a`) predates the clean re-signed manifest (`b428b3d`) and docs on `origin/main` (`28b80c7`); CI runs queued | Founder approval to re-point `v0.10.0` tag/release to `28b80c7` or tag `v0.10.1`; watch CI 53157798231 / 53159652838 |
 
 ## Evidence Links
 - v0.10.0 commits: `d43dc48` · `431e6f8` · `a2bc8ba` · `ffa6bc2` · `6a88157` · `a41ba9a` (test-race fix) · `878c0a6` · `b428b3d` (clean re-signed manifest)
