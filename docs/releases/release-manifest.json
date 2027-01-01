@@ -1,15 +1,15 @@
 {
   "manifest_version": "1",
   "product": "aegistrace",
-  "version": "0.9.3",
-  "generated_at": "2027-01-01T11:55:43.961708+00:00",
-  "commit": "aff7e5c3cb4a6d9869a77b7c0368b9e22cabb310",
-  "worktree_dirty": false,
+  "version": "0.10.0",
+  "generated_at": "2027-01-01T15:12:51.279873+00:00",
+  "commit": "2692d5fd59f1949afbce405edf369161a2082f33",
+  "worktree_dirty": true,
   "artefacts": [
     {
       "name": "docs/sbom/aegistrace.cdx.json",
-      "sha256": "sha256:88ac0e924733fe565725a3fa8a8566c1424642271e7b409b60590fed86756869",
-      "bytes": 16826
+      "sha256": "sha256:5b5f918ba92d730ba15c17b3371a7e415f910d7bd525d09cf6f9e3557f63c76e",
+      "bytes": 16829
     },
     {
       "name": "docs/benchmarks/attackbench-results.json",

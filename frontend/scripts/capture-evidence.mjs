@@ -69,6 +69,7 @@ async function capture(viewportName, viewport) {
 
 const desktop = await capture("1440x900", { width: 1440, height: 900 });
 const mobile = await capture("390x844", { width: 390, height: 844 });
+console.log(`captured routes desktop=${desktop.routes.length} mobile=${mobile.routes.length}`);
 
 // error state check: hit login with bad key → generic error visible
 const errCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
