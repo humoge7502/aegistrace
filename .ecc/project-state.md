@@ -42,3 +42,15 @@ _Updated: 2027-01-01 (v0.10.0, team-orchestration pass 1) · Coordinator: primar
 - Integrator gates: SQLite 199 tests; PostgreSQL 16 full suite (198 passed + 1 SQLite-only skip); ruff/bandit/secret scan/migration zero drift; AttackBench/DetectionBench; TS SDK 19 unit; frontend lint+build; independent PITR re-run.
 - Release: version 0.10.0, CHANGELOG/README/ROADMAP/architecture, SBOM 0.10.0, signed release manifest.
 - Pending: push to origin/main, remote CI, tag + GitHub release (founder approval). Backlog next: 002 WebAuthn, 003 SAML/SCIM, 005 pluggable signer. Blocked: 007 live provider keys, 008 external audit.
+
+## v0.10.0 stage ledger (Startup Lifecycle, 2027-01-01)
+
+| # | Stage | Owner | Gate | Evidence |
+|---|---|---|---|---|
+| 6 | Implementation | otel-work / pg-pitr-work / pg-perf-work + coordinator | PASS | OTel export (12 tests), PITR drill (2 manifests ok=true), co-located bench (2 pool configs, 0 errors, chains valid) |
+| 7 | Testing | integrator | PASS | SQLite 199 passed; PG 16 198 passed + 1 skipped; TS SDK 19 (+1 skip); frontend lint/build; CI 53161160400 7/7 green (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan) |
+| 8 | Audit | coordinator + fresh-context reviewers | PARTIAL | Local scans: semgrep p/python + p/typescript clean (0 findings), gitleaks v0.9.3..HEAD 15 commits no leaks, bandit medium 2× B108 reviewed-benign (container-internal /tmp in PITR drill); independent security + correctness reviewers dispatched (`deleg_6409382e`); findings to be adjudicated and recorded in `docs/security/V0.10-AUDIT.md` |
+| 9 | Performance | pg-perf-work | PASS (bounded) | Co-located probe 83.0 / 86.3 ev/s default vs tuned pool; ADR-009 classification (not capacity-grade); capacity benchmark open |
+| 10 | Deployment | integrator | PASS (flagged) | v0.10.0 merged to main, pushed to origin; CI green; SBOM 0.10.0; clean re-signed manifest b428b3d; release tag v0.10.0 → a41ba9a flagged for re-tag/v0.10.1 approval |
+| 11 | Documentation | integrator | PASS | V0.10-REPORT, V0.10-REVIEW, ADR-007/008/009, CHANGELOG/README/ROADMAP, DISASTER_RECOVERY, OPERATIONS §8, board/control pane |
+| 12 | Launch/Validate | — | OPEN | No customer validation or production deployment evidence yet (external, founder-owned) |

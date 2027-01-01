@@ -72,3 +72,67 @@ Decision: API keys (hashed with SHA-256, prefix shown for identification) with r
 tenant scoping enforced in every query; agent-role keys can only ingest events and read
 their own execution status; all mutating calls audit-logged. OAuth/OIDC designed for P2.
 Bootstrap dev key is printed once at first startup and must be rotated (`AEGISTRACE_BOOTSTRAP_KEY`).
+
+## ADR-007: OpenTelemetry export is an opt-in, zero-dependency OTLP/HTTP JSON exporter (not the OTel SDK) — ACCEPTED
+
+Context: operators need traces/metrics in their existing OTel stack, but adding the OTel SDK +
+gRPC/protobuf dependencies to the backend contradicts the project's minimal-dependency posture
+(supply-chain risk, install weight, version coupling), and the exporter must never threaten
+request handling or default behaviour.
+
+Decision: `backend/app/observability/otel.py` implements the OTLP/HTTP JSON wire format directly on
+the existing `httpx` dependency. Metrics → `{endpoint}/v1/metrics` (names mirror `/metrics` with an
+`aegistrace_` prefix; `aegistrace_http_requests_total`/`_errors_total` always present; p50/p95
+gauges from `Metrics.snapshot()`); HTTP server spans → `{endpoint}/v1/traces` (W3C trace/span ids
+from the request `traceparent`, method/route/path/status, health probes skipped). Export is disabled
+unless `AEGISTRACE_OTEL_ENDPOINT` is set (no task, no network, `app.state.otel_exporter is None`).
+Bounded buffer (`otel_max_buffer`, drop-oldest), background asyncio flush (interval clamped
+0.05–3600 s), final flush awaited on shutdown; collector errors swallowed at debug and never
+propagate. 4xx responses map to span status OK (contract vocabulary; strict semconv UNSET is a
+possible follow-up).
+
+Consequences: no gRPC, no OTel SDK interop, no sampling, no retry queue (a failed batch is
+dropped), per-instance in-process metrics. Exported signals are documented in `OPERATIONS.md` §8;
+a future opt-in SDK bridge can be added without changing the default path.
+
+## ADR-008: PostgreSQL PITR drill verifies restore-to-time through the app's own chain verifier; base backup must predate the target — ACCEPTED
+
+Context: logical `pg_dump` restore (`scripts/pg_restore_drill.py`, v0.8) proves backup integrity but
+not point-in-time recovery. We need a repeatable rehearsal that also proves the hash chains still
+verify after recovery and that writes after the target disappear.
+
+Decision: `scripts/pg_pitr_drill.py` runs a throwaway PostgreSQL 16 Docker container with
+`wal_level=replica`, `archive_mode=on`, `archive_command='test ! -f /archive/%f && cp %p /archive/%f'`;
+migrates with Alembic; seeds phase-1 hash-chained data via `append_raw_event`/`append_audit`;
+switches WAL; takes `pg_basebackup`; records target time `T`; writes phase-2 rows strictly after `T`;
+restores the base backup into a second data dir with `recovery.signal` + `restore_command` +
+`recovery_target_time=T` + `recovery_target_action=promote`; verifies `pg_is_in_recovery()=false`,
+`verify_all_chains` valid and restored counts == phase-1 counts (phase-2 rows absent); writes an
+`aegistrace-pg-pitr-drill-v1` manifest and removes its own container/volume. The base backup is
+taken **before** `T`/phase-2: a backup taken after phase-2 cannot be recovered to a time preceding
+its own redo start (PG 16.16 fails with `FATAL: recovery ended before configured recovery target
+was reached`).
+
+Consequences: the drill is a single-node local rehearsal with throwaway credentials and
+container-internal `/tmp` paths (bandit B108, benign); production WAL archiving to durable off-host
+storage, `archive_timeout`, `pg_stat_archiver` monitoring, managed-PG PITR, streaming standbys and
+cross-region failover remain operator responsibilities (documented in `DISASTER_RECOVERY.md`).
+Recorded manifests: `docs/reports/pg-pitr-drill/` (agent run + independent re-run, both `ok: true`).
+
+## ADR-009: Performance evidence is published as probes with explicit classification — a co-located Docker probe is not a capacity benchmark — ACCEPTED
+
+Context: earlier PostgreSQL numbers (88 ev/s round-trip-bound v0.8; 325 ev/s async 8-worker Compose
+v0.9.1; 83–86 ev/s co-located v0.10) risk being read as capacity claims although all were taken on
+one Docker Desktop VM with a single uvicorn worker while chain appends serialise per tenant.
+
+Decision: `benchmarks/pg_colocated_bench.py` + `docs/benchmarks/pg-colocated-2027-01-01.json`
+record environment, pool settings and per-run results, and `BENCHMARK_METHODOLOGY.md` §5c
+classifies them explicitly as concurrency-correctness/regression signals, not capacity
+benchmarks. The gate for this family of runs is "0 errors, raw + audit chains valid" across pool
+configurations (default 10/20 → 83.0 ev/s; tuned 16/32 → 86.3 ev/s; pool tuning within noise). A
+capacity-grade benchmark (bare-metal or co-located Linux, multiple API workers, realistic event
+mix) remains explicitly open in `ROADMAP.md`.
+
+Consequences: throughput numbers are never quoted without their environment and caveats; the
+serialising tenant advisory lock is recognised as the dominant constraint on append parallelism,
+so pool tuning alone cannot scale throughput.

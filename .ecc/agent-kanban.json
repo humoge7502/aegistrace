@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
   "version": "0.10.0",
-  "updated_at": "2027-01-01T21:12:00+05:30",
+  "updated_at": "2027-01-01T23:25:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -240,7 +240,8 @@
       "878c0a6",
       "b428b3d"
     ],
-    "ci": "queued at handoff: 53157798231 (a41ba9a), 53157801781 (Graph Update), 53159652838 (28b80c7)",
-    "tag_release": "v0.10.0 tag -> a41ba9a (annotated eea28da; predates clean manifest b428b3d); release AegisTrace v0.10.0 created; recommendation: re-point tag or v0.10.1 \u2014 needs founder approval"
+    "ci": "GREEN: 53157798231 (a41ba9a), 53159652838 (28b80c7), 53161160400 (bb460da) \u2014 7/7 jobs success each (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan); 53157801781 Graph Update success",
+    "tag_release": "v0.10.0 tag -> a41ba9a (annotated eea28da; predates clean manifest b428b3d); release AegisTrace v0.10.0 created; recommendation: re-point tag or v0.10.1 \u2014 needs founder approval",
+    "lifecycle_lane": "Startup Lifecycle scope guard: existing product \u2192 Test/Audit/Validate/Improve lane; Audit scans (2027-01-01): semgrep p/python + p/typescript clean, gitleaks 15 commits no leaks, bandit medium 2\u00d7 B108 benign (container-internal /tmp); independent security+correctness reviewers dispatched (deleg_6409382e)"
   }
 }
