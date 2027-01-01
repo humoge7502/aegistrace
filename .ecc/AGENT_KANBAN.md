@@ -1,5 +1,7 @@
 # AegisTrace — Agent Kanban Control Pane
 
+
+_v0.11.0 (2027-01-02): cards 002 WebAuthn, 003 SAML 2.0 + SCIM 2.0, 005 pluggable signer **merged** into `main` (`8f5b717`, `90811b5`, `c0e38d7`), pushed to `origin/main`, tagged `v0.11.0` + GitHub Release published; CI run `53203652943` **7/7 green**. No backlog cards remain; 007 (live provider keys) and 008 (external audit) remain blocked externally._
 _Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent security+correctness reviewers raised 17 findings (16 unique: 1 high, 3 medium, 12 low), all fixed in `745d040`; audit finalised `87770b4`; manifest signed `f537b11` (dirty=false, DSSe valid); clean-tree 206 tests; live E2E PASSED (37 checks incl. execution-detail); bench smoke exit 0; docs/security/V0.10-AUDIT.md; push + tag v0.10.1 pending approval. NOTE: another session is editing this worktree for v0.11 (WebAuthn/SAML/SCIM) — its changes were excluded from v0.10.1 commits) · Integrator: coordinator (current session) · Source of truth: `.ecc/agent-kanban.json` and `.ecc/project-state.md`_
 
 ## Active Work Items

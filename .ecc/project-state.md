@@ -65,3 +65,16 @@ _Updated: 2027-01-01 (v0.10.0, team-orchestration pass 1) · Coordinator: primar
 - Re-gates: 211 backend tests (SQLite); live E2E PASSED incl. execution detail; frontend
   lint+build; deep-scans clean; SBOM + signed manifest 0.10.1.
 - Improve artefacts: ADR-007/008/009; ECC memory lesson saved; CI for v0.10.1 pending push.
+
+## v0.11.0 — identity + signer backlog closeout (2027-01-02)
+
+| Card | State | Evidence |
+|---|---|---|
+| 002 WebAuthn / passkeys | merged | `backend/app/api/webauthn.py`, models `UserPasskey`/`WebAuthnChallenge`, migration `a1f2c3d4e5f6`, `backend/tests/test_webauthn.py` (software ES256 authenticator) |
+| 003 SAML 2.0 + SCIM 2.0 | merged | `backend/app/core/saml.py`, `backend/app/api/saml.py`, `backend/app/api/scim.py`, `backend/tests/test_saml_scim.py` (4 tests) |
+| 005 Pluggable signer | merged | `backend/app/evidence/signer.py` (Signer protocol, PEM-injected mode, ExternalKeySigner boundary), `backend/tests/test_signer.py` (4 tests) |
+
+- Gates: 212 backend tests (SQLite; +9 new), ruff (CI selection) clean, bandit -ll clean, secret scan clean (417 tracked files), migrations zero drift (`a1f2c3d4e5f6`), SBOM 55 components (0.11.0), DSSE manifest verified on clean tree `90811b5`.
+- Release: `8f5b717` (feat), `90811b5` (version/docs/SBOM), `c0e38d7` (signed manifest); tag `v0.11.0`; GitHub Release https://github.com/humoge7502/aegistrace/releases/tag/v0.11.0; CI `53203652943` 7/7 green.
+- Dependencies added: `webauthn>=3.1`, `signxml>=5.6` (backend).
+- Remaining: blocked cards 007 (live provider keys), 008 (external auditor); deferred product work: console passkey enrolment UI, SCIM group→RBAC mapping, cloud KMS/HSM/Sigstore SDK adapters (adapter boundary shipped).
