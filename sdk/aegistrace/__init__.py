@@ -44,4 +44,4 @@ __all__ = [
     "step",
     "trace",
 ]
-__version__ = "0.10.0"
+__version__ = "0.10.1"

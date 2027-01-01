@@ -49,8 +49,19 @@ _Updated: 2027-01-01 (v0.10.0, team-orchestration pass 1) · Coordinator: primar
 |---|---|---|---|---|
 | 6 | Implementation | otel-work / pg-pitr-work / pg-perf-work + coordinator | PASS | OTel export (12 tests), PITR drill (2 manifests ok=true), co-located bench (2 pool configs, 0 errors, chains valid) |
 | 7 | Testing | integrator | PASS | SQLite 199 passed; PG 16 198 passed + 1 skipped; TS SDK 19 (+1 skip); frontend lint/build; CI 53161160400 7/7 green (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan) |
-| 8 | Audit | coordinator + fresh-context reviewers | PARTIAL | Local scans: semgrep p/python + p/typescript clean (0 findings), gitleaks v0.9.3..HEAD 15 commits no leaks, bandit medium 2× B108 reviewed-benign (container-internal /tmp in PITR drill); independent security + correctness reviewers dispatched (`deleg_6409382e`); findings to be adjudicated and recorded in `docs/security/V0.10-AUDIT.md` |
+| 8 | Audit | coordinator + fresh-context reviewers | PASS | Local scans: semgrep p/python + p/typescript 0 findings, gitleaks 15 commits no leaks, bandit -ll clean (2 reviewed-benign container /tmp B108 nosec); independent security + correctness review raised 17 findings (16 unique: 1 high, 3 medium, 12 low) — all verified and fixed in v0.10.1; record: `docs/security/V0.10-AUDIT.md` |
 | 9 | Performance | pg-perf-work | PASS (bounded) | Co-located probe 83.0 / 86.3 ev/s default vs tuned pool; ADR-009 classification (not capacity-grade); capacity benchmark open |
 | 10 | Deployment | integrator | PASS (flagged) | v0.10.0 merged to main, pushed to origin; CI green; SBOM 0.10.0; clean re-signed manifest b428b3d; release tag v0.10.0 → a41ba9a flagged for re-tag/v0.10.1 approval |
 | 11 | Documentation | integrator | PASS | V0.10-REPORT, V0.10-REVIEW, ADR-007/008/009, CHANGELOG/README/ROADMAP, DISASTER_RECOVERY, OPERATIONS §8, board/control pane |
 | 12 | Launch/Validate | — | OPEN | No customer validation or production deployment evidence yet (external, founder-owned) |
+
+### v0.10.1 — audit remediation (Startup Lifecycle Audit/Improve, 2027-01-02)
+
+- Fixed 16 unique independent-review findings (see `docs/security/V0.10-AUDIT.md`): console
+  execution-detail crash (CopyableHash client component + E2E regression check), bench harness
+  flag threading/credential hygiene/observed metadata, PITR diagnostics cleanup safety, OTel
+  endpoint log sanitisation / plaintext warning / path cap, evidence-capture output dir and
+  derived statuses.
+- Re-gates: 211 backend tests (SQLite); live E2E PASSED incl. execution detail; frontend
+  lint+build; deep-scans clean; SBOM + signed manifest 0.10.1.
+- Improve artefacts: ADR-007/008/009; ECC memory lesson saved; CI for v0.10.1 pending push.

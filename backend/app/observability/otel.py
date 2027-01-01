@@ -30,6 +30,7 @@ import time
 from collections import deque
 from collections.abc import Iterable, Mapping
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
@@ -44,6 +45,9 @@ ALWAYS_EXPORTED_COUNTERS: tuple[str, ...] = ("http_requests_total", "http_reques
 MIN_EXPORT_INTERVAL_SECONDS = 0.05
 MAX_EXPORT_INTERVAL_SECONDS = 3600.0
 DEFAULT_TIMEOUT_SECONDS = 3.0
+# url.path is attacker-controlled (unauthenticated requests are recorded too): cap what we
+# store in the bounded span buffer so long paths cannot amplify memory or evict real spans.
+MAX_SPAN_PATH_CHARS = 1024
 
 _TRACE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _SPAN_ID_RE = re.compile(r"^[0-9a-f]{16}$")
@@ -53,6 +57,23 @@ _SPAN_KIND_SERVER = 2
 _STATUS_CODE_OK = 1
 _STATUS_CODE_ERROR = 2
 _AGGREGATION_TEMPORALITY_CUMULATIVE = 2
+
+
+def sanitize_endpoint(endpoint: str) -> str:
+    """Log-safe form of an OTLP endpoint: strips userinfo and query/fragment.
+
+    `httpx` turns URL userinfo into a Basic Authorization header, so credentials embedded in
+    ``AEGISTRACE_OTEL_ENDPOINT`` must never reach logs. Query strings may carry tokens too.
+    """
+    try:
+        parts = urlsplit(endpoint or "")
+    except ValueError:
+        return "<invalid-url>"
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    netloc = host + (f":{parts.port}" if parts.port else "")
+    return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
 
 
 # --- payload builders -----------------------------------------------------------------
@@ -125,7 +146,7 @@ def build_http_span(
     ]
     if route:
         attributes.append({"key": "http.route", "value": {"stringValue": route}})
-    attributes.append({"key": "url.path", "value": {"stringValue": path}})
+    attributes.append({"key": "url.path", "value": {"stringValue": (path or "")[:MAX_SPAN_PATH_CHARS]}})
     attributes.append({"key": "http.response.status_code", "value": {"intValue": str(int(status_code))}})
     span: dict[str, Any] = {
         "traceId": trace_id,
@@ -428,13 +449,14 @@ class OTelExporter:
     async def _post(self, path: str, payload: dict[str, Any]) -> bool:
         """POST one OTLP JSON payload; collector errors are swallowed (debug logged)."""
         url = f"{self._endpoint}{path}"
+        log_url = f"{sanitize_endpoint(self._endpoint)}{path}"
         try:
             body = json.dumps(payload, separators=(",", ":"), default=str).encode("utf-8")
             response = await self._ensure_client().post(url, content=body, headers=self._headers)
         except Exception as exc:  # asyncio.CancelledError is a BaseException: it propagates
-            logger.debug("otel export failed url=%s error=%s", url, exc)
+            logger.debug("otel export failed url=%s error=%s", log_url, exc)
             return False
         if response.status_code >= 400:
-            logger.debug("otel collector rejected export url=%s status=%s", url, response.status_code)
+            logger.debug("otel collector rejected export url=%s status=%s", log_url, response.status_code)
             return False
         return True

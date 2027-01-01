@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
-import { Card, CopyableHash, SeverityBadge, TrustBadge } from "@/components/ui";
+import { Card, SeverityBadge, TrustBadge } from "@/components/ui";
+import CopyableHash from "@/components/CopyableHash";
 import { fmtDate, shortDigest } from "@/lib/trust";
 import CertificateCard from "@/components/CertificateCard";
 import EvidenceExportButton from "@/components/EvidenceExportButton";

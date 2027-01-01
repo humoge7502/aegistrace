@@ -38,10 +38,10 @@ from backend.app.core.metrics import Metrics
 from backend.app.core.security import RateLimiter, generate_api_key, hash_api_key, key_prefix
 from backend.app.domain import models
 from backend.app.evidence import keys as key_service
-from backend.app.observability.otel import OTelExporter
+from backend.app.observability.otel import OTelExporter, sanitize_endpoint
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.10.0"
+VERSION = "0.10.1"
 
 
 @contextlib.asynccontextmanager
@@ -148,10 +148,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             metrics=app.state.metrics,
         )
         app.state.otel_exporter = exporter
+        if settings.otel_headers and not settings.otel_endpoint.lower().startswith("https://"):
+            logger.warning(
+                "OpenTelemetry endpoint %s is not HTTPS but otel_headers are configured; "
+                "collector headers will be sent over plaintext",
+                sanitize_endpoint(settings.otel_endpoint),
+            )
         await exporter.start()
         logger.info(
             "OpenTelemetry OTLP export enabled (endpoint=%s interval=%.2fs max_buffer=%d)",
-            exporter.endpoint, exporter.interval_seconds, exporter.max_buffer,
+            sanitize_endpoint(exporter.endpoint), exporter.interval_seconds, exporter.max_buffer,
         )
 
     logger.info("AegisTrace backend %s started (db=%s)", VERSION, settings.database_url.split("@")[-1])

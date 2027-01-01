@@ -114,6 +114,27 @@ for (const [path, heading] of pages) {
   check(`page ${path}`, h1.includes(heading) && !body.includes("Could not load"), `h1=${h1}`);
 }
 
+// 2b. execution detail page renders (regression guard: v0.10.0 audit — an onClick handler in
+// the Server Component's tree made /app/executions/[id] throw whenever a hash was displayed)
+{
+  const exRes = await fetch(`${API}/api/v1/executions?limit=5`, { headers: { "X-API-Key": KEY } });
+  const exList = await exRes.json().catch(() => []);
+  const firstEx = Array.isArray(exList) ? exList.find((e) => e && e.id) : null;
+  check("execution detail: seeded execution available", Boolean(firstEx?.id));
+  if (firstEx?.id) {
+    const resp = await page.goto(`${BASE}/app/executions/${firstEx.id}`, { waitUntil: "domcontentloaded" });
+    const status = resp?.status() ?? 0;
+    const body = await page.locator("body").innerText();
+    const h1 = (await page.locator("h1").first().textContent().catch(() => "")) ?? "";
+    const copyButtons = await page.locator('button[title$="(click to copy)"]').count();
+    check(
+      `execution detail ${firstEx.id} renders`,
+      status === 200 && h1.includes(firstEx.external_id ?? "\u0000") && !body.includes("Could not load") && copyButtons > 0,
+      `status=${status} h1=${h1} copyButtons=${copyButtons}`
+    );
+  }
+}
+
 // 3. detection triage via the UI
 await seedDetection();
 await page.goto(`${BASE}/app/security`, { waitUntil: "domcontentloaded" });

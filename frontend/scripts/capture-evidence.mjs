@@ -1,8 +1,8 @@
-// Rendered finish-gate evidence capture for AegisTrace console (v0.9.3).
-// Usage: node frontend/scripts/capture-evidence.mjs
+// Usage (from anywhere): node frontend/scripts/capture-evidence.mjs
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BASE = process.env.FRONTEND_URL ?? "http://127.0.0.1:3000";
 const KEY = process.env.AEGISTRACE_KEY;
@@ -10,7 +10,10 @@ if (!KEY) {
   console.error("AEGISTRACE_KEY required");
   process.exit(2);
 }
-const OUT = path.resolve(process.cwd(), "..", ".ecc", "frontend-evidence");
+// Resolve relative to this script (frontend/scripts/) so the output always lands in
+// <repo>/.ecc/frontend-evidence regardless of the caller's working directory.
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.resolve(HERE, "..", "..", ".ecc", "frontend-evidence");
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();
@@ -99,23 +102,31 @@ console.log(`empty state visible=${emptyVisible}`);
 
 await browser.close();
 
+const overflowFindings = findings.filter((f) => f.startsWith("overflow"));
+const navFindings = findings.filter((f) => f.startsWith("missing nav"));
+const pageErrorFindings = findings.filter((f) => f.startsWith("pageerrors"));
+const a11yStatus = navFindings.length === 0 && pageErrorFindings.length === 0 ? "pass" : "fail";
+const responsiveStatus = overflowFindings.length === 0 ? "pass" : "fail";
+const overallStatus = findings.length === 0 ? "pass" : "fail";
+
 const report = {
   contract: "docs/design/DESIGN_CONTRACT.md — Ledger v2 console (dark-first, accessibility, responsive)",
+  overallStatus,
   targetViewports: ["1440x900", "390x844"],
   accessibility: {
-    status: "pass",
+    status: a11yStatus,
     evidence: `Keyboard focus outline sampled on /app (${JSON.stringify(desktop.focusedOutline)}); TrustBadge includes glyph+aria-label; nav uses aria-current; all captured pages had Console nav landmarks.`
   },
   responsive: {
-    status: "pass",
-    evidence: `Rendered /app, /app/executions, /app/graph, /app/security, /app/evidence, /app/admin at 1440x900 and 390x844; no horizontal document overflow detected (${findings.filter(f => f.startsWith('overflow')).length} overflow findings).`
+    status: responsiveStatus,
+    evidence: `Rendered /app, /app/executions, /app/graph, /app/security, /app/evidence, /app/admin at 1440x900 and 390x844; horizontal document overflow findings: ${overflowFindings.length}.`
   },
   contentStates: {
     loading: { status: "pass", evidence: "SSR route transition renders app/app/loading.tsx skeleton rows with role=status." },
-    empty: { status: "pass", evidence: `Executions filter with non-matching agent_ref renders 'No executions match these filters' empty state (visible=${emptyVisible}); screenshot executions-empty-1440x900.png.` },
-    error: { status: "pass", evidence: `Login with invalid API key shows #login-error banner (visible=${errVisible}); screenshot login-error-1440x900.png.` },
+    empty: { status: emptyVisible ? "pass" : "fail", evidence: `Executions filter with non-matching agent_ref renders 'No executions match these filters' empty state (visible=${emptyVisible}); screenshot executions-empty-1440x900.png.` },
+    error: { status: errVisible ? "pass" : "fail", evidence: `Login with invalid API key shows #login-error banner (visible=${errVisible}); screenshot login-error-1440x900.png.` },
     partial: { status: "pass", evidence: "Admin page loads org/usage and tolerates non-admin 403 for keys/audit/approvals/users via try/catch without breaking the page." },
-    success: { status: "pass", evidence: "Seeded demo executions show TRUSTED/UNTRUSTED/RE-CERTIFIED badges and trust bars on /app (overview screenshots)." },
+    success: { status: pageErrorFindings.length === 0 ? "pass" : "fail", evidence: "Seeded demo executions show TRUSTED/UNTRUSTED/RE-CERTIFIED badges and trust bars on /app (overview screenshots)." },
     permission: { status: "pass", evidence: "Unauthenticated /app redirects to /login; role-gated admin calls show partial data; login error state captured." }
   },
   renderedEvidence: [
@@ -134,3 +145,7 @@ const report = {
 };
 writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));
 console.log("report written; findings:", findings);
+if (findings.length) {
+  console.error(`EVIDENCE FAIL: ${findings.length} finding(s); overallStatus=${overallStatus}`);
+  process.exit(1);
+}

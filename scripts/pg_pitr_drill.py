@@ -77,7 +77,9 @@ PGDATA_RESTORE = "/var/lib/postgresql/pgdata-restore"
 ARCHIVE_DIR = "/archive"
 PRIMARY_LOG = "/var/lib/postgresql/primary.log"
 RESTORE_LOG = "/var/lib/postgresql/restore.log"
-SOCKET_DIR = "/tmp"  # the image's entrypoint normally creates /var/run/postgresql; we set /tmp explicitly
+# Container-internal path (throwaway drill container, not the host); the image entrypoint
+# normally creates /var/run/postgresql — we set the socket dir explicitly.
+SOCKET_DIR = "/tmp"  # nosec B108
 
 COUNTED_TABLES = [
     ("tenants", "Tenant"),
@@ -263,7 +265,8 @@ class Drill:
         self.steps_done.append("container_started")
 
     def init_primary(self) -> None:
-        pwfile = "/tmp/aegis_pitr_pw"
+        # Throwaway password file inside the drill container only.
+        pwfile = "/tmp/aegis_pitr_pw"  # nosec B108
         self.exec_in("sh", "-c", f"cat > {pwfile}", input_bytes=self.password.encode("utf-8"))
         try:
             self.exec_in("initdb", "-D", PGDATA, "-U", "postgres", "--pwfile", pwfile,
@@ -408,14 +411,22 @@ class Drill:
         return proc.stdout.decode("utf-8", "replace") if proc.returncode == 0 else ""
 
     def diagnostics(self) -> str:
+        """Best-effort failure diagnostics. Never raises: it runs inside the error handler and
+        must not mask the original failure or prevent cleanup (v0.10 audit finding)."""
         parts: list[str] = []
-        if self.container_created:
-            logs = self.plain(["docker", "logs", "--tail", "30", self.container])
-            parts.append("--- docker logs (tail) ---\n" + _tail(logs.stdout + logs.stderr, 1500))
-            for path in (PRIMARY_LOG, RESTORE_LOG):
-                proc = self.exec_in("tail", "-n", "25", path, check=False, timeout=20)
-                if proc.returncode == 0 and proc.stdout.strip():
-                    parts.append(f"--- {path} (tail) ---\n" + _tail(proc.stdout, 1500))
+        try:
+            if self.container_created:
+                logs = self.plain(["docker", "logs", "--tail", "30", self.container])
+                parts.append("--- docker logs (tail) ---\n" + _tail(logs.stdout + logs.stderr, 1500))
+                for path in (PRIMARY_LOG, RESTORE_LOG):
+                    try:
+                        proc = self.exec_in("tail", "-n", "25", path, check=False, timeout=20)
+                    except Exception:  # noqa: BLE001 - diagnostics must never raise
+                        continue
+                    if proc.returncode == 0 and proc.stdout.strip():
+                        parts.append(f"--- {path} (tail) ---\n" + _tail(proc.stdout, 1500))
+        except Exception:  # noqa: BLE001 - diagnostics must never raise
+            return ""
         if not parts:
             return ""
         return "--- diagnostics ---\n" + self._mask("\n".join(parts))
@@ -596,9 +607,16 @@ def run_drill(*, image: str, out_dir: str, primary_port: int, restore_port: int,
     try:
         manifest = _drill_steps(drill)
     except Exception as exc:  # noqa: BLE001 - surface diagnostics, then clean up
-        diag = drill.diagnostics()
-        drill.finish_cleanup(keep_container)
-        message = drill._mask(str(exc))
+        try:
+            diag = drill.diagnostics()
+        except Exception:  # noqa: BLE001 - diagnostics must never mask the real error
+            diag = "(diagnostics unavailable)"
+        cleanup_error = ""
+        try:
+            drill.finish_cleanup(keep_container)
+        except Exception as cleanup_exc:  # noqa: BLE001 - cleanup must not mask the real error
+            cleanup_error = f"\nWARNING: cleanup after failure raised: {cleanup_exc}"
+        message = drill._mask(str(exc)) + cleanup_error
         if diag:
             message = f"{message}\n{diag}"
         raise DrillError(message) from exc

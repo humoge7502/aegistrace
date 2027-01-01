@@ -2,6 +2,58 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.10.1] — 2027-01-02
+
+Audit-fix release from the Startup Lifecycle Audit phase: two independent fresh-context
+reviewers (security + correctness) reviewed the v0.9.3..bb460da release diff, every finding was
+verified against the code and fixed. Full record: `docs/security/V0.10-AUDIT.md`.
+
+### Fixed
+- **Console: `/app/executions/[id]` failed to render** whenever a step digest or execution
+  fingerprint was shown — `CopyableHash` attached an `onClick` handler from the server-safe
+  `ui.tsx` module, which React rejects from a Server Component (*Event handlers cannot be
+  passed to Client Component props*). Moved to `frontend/components/CopyableHash.tsx`
+  (`"use client"`); added an E2E regression check that opens a seeded execution's detail page
+  and asserts a copy control is present (`frontend/tests/e2e.mjs`).
+- **Benchmark harness** (`benchmarks/pg_colocated_bench.py`): `--workers/--batches-per-worker/
+  --batch-size` were ignored when invoking the load probe (artefact misreported the workload
+  and the ok-gate failed for non-default values); `--db-image` was recorded but not used;
+  `--keep` was parsed but ignored; the bootstrap key was a hard-coded literal that ignored
+  `--api-key`; API image metadata and the "built image" caveat were string-derived instead of
+  observed. All flags are now threaded; the DB password is random per run and the bootstrap
+  key is the `--api-key` value (random `at_bench_…` when omitted); command echo redacts
+  secrets; a pre-existing network fails fast instead of being reused/deleted; the results JSON
+  records the running image id and the `/healthz` version observed.
+- **PostgreSQL PITR drill**: `diagnostics()` could raise inside the failure handler (hung or
+  missing docker), skipping cleanup and masking the original error. Diagnostics are now
+  non-raising and cleanup is always attempted.
+- **OpenTelemetry exporter**: endpoint credentials (userinfo/query) are stripped from all log
+  lines (`sanitize_endpoint`); a startup warning is logged when `otel_headers` would travel
+  over plaintext `http://`; `url.path` is truncated to 1024 characters before buffering so
+  unauthenticated long paths cannot amplify memory or evict real spans; `OPERATIONS.md` §8
+  updated (https example, secret-handling notes, path cap, plaintext warning).
+- **Evidence capture script** (`frontend/scripts/capture-evidence.mjs`): output directory now
+  resolves relative to the script file, so repo-root invocation lands in
+  `<repo>/.ecc/frontend-evidence`; report statuses derive from measured findings instead of
+  hard-coded "pass"; adds `overallStatus` and exits 1 when findings exist.
+- **Tests**: `test_collector_errors_are_swallowed` now waits for a request that actually
+  received HTTP 500 (stub records `status_sent`); +3 OTel hardening tests (`sanitize_endpoint`,
+  path truncation, no userinfo in failure logs); +4 tooling tests
+  (`backend/tests/test_tooling_audit.py`: redaction, flag threading, no secrets persisted).
+  Backend suite: **206 passed** (SQLite); frontend lint 0 errors + production build; live
+  Playwright E2E confirms the execution-detail page renders.
+- **Docs**: `docs/security/V0.10-AUDIT.md`, ADR-007/008/009 in `docs/decisions/ADR-index.md`,
+  v0.10 stage ledger in `.ecc/project-state.md`, SBOM/version 0.10.1.
+
+### Audit evidence
+- Local scans on the v0.10 scope: **semgrep** `p/python` + `p/typescript` → 0 findings;
+  **gitleaks** (`v0.9.3..HEAD`, 15 commits) → no leaks; **bandit** `-ll` on changed code → clean
+  after reviewed-benign `# nosec B108` annotations for container-internal `/tmp` paths in the
+  PITR drill.
+- Independent reviewers raised **17 findings** (6 security, 11 correctness; CopyableHash by
+  both): 16 unique, all confirmed, all fixed, 0 rejected. Deferred: capture-evidence's loading /
+  partial / permission content-state statuses remain prose assertions (not measured).
+
 ## [0.10.0] — 2027-01-01
 
 Team-orchestration pass (`v0.10-pass-1`, branch `team/v0.10-orchestration`, three parallel

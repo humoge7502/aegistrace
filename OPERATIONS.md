@@ -155,18 +155,24 @@ completely off unless an endpoint is configured (no background task, no network 
 
 | Env var | Default | Purpose |
 |---|---|---|
-| `AEGISTRACE_OTEL_ENDPOINT` | unset → disabled | OTLP/HTTP base URL, e.g. `http://collector:4318`; exports go to `{endpoint}/v1/metrics` and `{endpoint}/v1/traces` |
+| `AEGISTRACE_OTEL_ENDPOINT` | unset → disabled | OTLP/HTTP base URL, e.g. `https://collector:4318` (plain `http://` only on a trusted loopback/private network); exports go to `{endpoint}/v1/metrics` and `{endpoint}/v1/traces`. Do not put credentials in the URL — use `AEGISTRACE_OTEL_HEADERS` |
 | `AEGISTRACE_OTEL_SERVICE_NAME` | `aegistrace` | `service.name` resource attribute |
 | `AEGISTRACE_OTEL_EXPORT_INTERVAL_SECONDS` | `15.0` | background flush cadence (clamped to 0.05 s – 3600 s) |
 | `AEGISTRACE_OTEL_HEADERS` | `{}` | JSON object of extra request headers sent to the collector (auth tokens, org/tenant routing) |
 | `AEGISTRACE_OTEL_MAX_BUFFER` | `2000` | bounded in-memory span buffer; oldest spans are dropped when full |
 
 ```bash
-export AEGISTRACE_OTEL_ENDPOINT=http://collector:4318
+export AEGISTRACE_OTEL_ENDPOINT=https://collector:4318
 export AEGISTRACE_OTEL_SERVICE_NAME=aegistrace-prod
 export AEGISTRACE_OTEL_EXPORT_INTERVAL_SECONDS=15
 export AEGISTRACE_OTEL_HEADERS='{"Authorization": "Bearer <collector-token>", "X-Scope-OrgID": "tenant-a"}'
 ```
+
+Collector authentication belongs in `AEGISTRACE_OTEL_HEADERS`. If the endpoint is not
+`https://` while headers are configured, the backend logs a startup warning because those
+headers (tokens) would travel in plaintext. Credentials embedded in the endpoint URL
+(`https://user:pass@…`) are stripped from every log line (`sanitize_endpoint`) but are still
+used for requests — prefer headers instead.
 
 What is exported — every request is `Content-Type: application/json`, carries the configured
 `AEGISTRACE_OTEL_HEADERS`, uses a 3 s timeout and a resource with `service.name` /
@@ -189,8 +195,9 @@ What is exported — every request is `Content-Type: application/json`, carries 
   server span per HTTP request named `HTTP <METHOD>`, `kind: 2`. `traceId` is the W3C trace id
   also returned in the `traceparent` response header (an inbound `traceparent` is honoured and
   its span id becomes `parentSpanId`); `spanId` matches the `traceparent` span id. Attributes:
-  `http.request.method`, `http.route` (matched route template, when resolved), `url.path`,
-  `http.response.status_code`. `status.code` is `ERROR (2)` for 5xx responses and `OK (1)`
+  `http.request.method`, `http.route` (matched route template, when resolved), `url.path`
+  (truncated to 1024 characters — long request paths cannot amplify memory in the span
+  buffer), `http.response.status_code`. `status.code` is `ERROR (2)` for 5xx responses and `OK (1)`
   otherwise. Spans for `/healthz`, `/readyz` and `/metrics` are never exported.
 
 How it works: the `request_context` middleware only appends the span to a bounded in-memory
@@ -212,3 +219,6 @@ Limitations:
 - Best-effort, in-memory only: a crash, restart or failed POST loses buffered spans (and
   cumulative sums restart from the exporter's start time).
 - No outbound trace-context propagation is added to downstream HTTP calls.
+- Spans are recorded for all non-probe requests, including unauthenticated 401/404s; the
+  buffer is bounded by count (`AEGISTRACE_OTEL_MAX_BUFFER`) and each `url.path` by 1024
+  characters, so the worst-case buffered payload is bounded.

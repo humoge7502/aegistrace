@@ -67,14 +67,16 @@ def collector():
         def do_POST(self) -> None:  # noqa: N802 - http.server naming
             length = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(length) if length > 0 else b""
+            status = state.response_status()
             state.record({
                 "path": self.path,
                 "content_type": self.headers.get("Content-Type", ""),
                 "headers": {k.lower(): v for k, v in self.headers.items()},
                 "body": raw,
+                "status_sent": status,
             })
             payload = b"{}"
-            self.send_response(state.response_status())
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -526,8 +528,10 @@ def test_collector_errors_are_swallowed(otel_app, collector):
     assert client.get("/healthz").status_code == 200
     assert client.get("/api/v1/executions", headers={"X-API-Key": admin_key}).status_code == 200
 
-    # wait until the background task actually attempted an export that got a 500
-    _wait_until(lambda: bool(collector.snapshot()))
+    # wait until the background task actually attempted an export that received a 500
+    # (a request recorded before set_status(500) got a 200 — only count the 500 responses)
+    _wait_until(lambda: any(r.get("status_sent") == 500 for r in collector.snapshot()))
+    assert any(r.get("status_sent") == 500 for r in collector.snapshot())
     assert all(item["path"] in ("/v1/metrics", "/v1/traces") for item in collector.snapshot())
 
     # requests keep working after failed exports; the exporter task is still alive
@@ -536,3 +540,50 @@ def test_collector_errors_are_swallowed(otel_app, collector):
     assert app.state.otel_exporter.running is True
     # exiting the TestClient context triggers the final flush against the 500 collector
     # without raising -> verified by this test completing
+
+
+# --- audit hardening (v0.10.1): log sanitisation + span path cap ----------------------
+
+
+def test_sanitize_endpoint_strips_userinfo_and_query() -> None:
+    from backend.app.observability.otel import sanitize_endpoint
+
+    assert (
+        sanitize_endpoint("https://user:secret@collector.example:4318/otlp?token=abc#frag")
+        == "https://collector.example:4318/otlp"
+    )
+    assert sanitize_endpoint("http://collector:4318") == "http://collector:4318"
+    assert sanitize_endpoint("https://[::1]:4318") == "https://[::1]:4318"
+    assert "@" not in sanitize_endpoint("http://u:p@h:1")
+
+
+def test_http_span_truncates_oversized_path() -> None:
+    from backend.app.observability.otel import MAX_SPAN_PATH_CHARS, build_http_span
+
+    long_path = "/" + "a" * 10_000
+    span = build_http_span(
+        trace_id="a" * 32, span_id="b" * 16, method="GET", path=long_path,
+        status_code=404, start_ns=1, end_ns=2,
+    )
+    attrs = {a["key"]: a["value"] for a in span["attributes"]}
+    assert len(attrs["url.path"]["stringValue"]) == MAX_SPAN_PATH_CHARS
+    assert attrs["http.response.status_code"]["intValue"] == "404"
+
+
+def test_exporter_error_logging_does_not_include_endpoint_userinfo(caplog) -> None:
+    """Failure logs must not print credentials embedded in the configured endpoint."""
+    import asyncio
+    import logging as _logging
+
+    from backend.app.observability.otel import OTelExporter
+
+    exporter = OTelExporter(endpoint="http://user:supersecret@127.0.0.1:1/otlp", max_buffer=10)
+
+    async def _run() -> bool:
+        return await exporter._post("/v1/metrics", {"resourceMetrics": []})
+
+    with caplog.at_level(_logging.DEBUG, logger="aegistrace.otel"):
+        ok = asyncio.run(_run())
+    assert ok is False
+    text = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "supersecret" not in text and "user:" not in text
