@@ -2,6 +2,51 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.11.0] — 2027-01-02
+
+Closes the remaining locally implementable backlog cards (002, 003, 005). Adds two
+runtime dependencies to the backend (`webauthn>=3.1`, `signxml>=5.6`) and one Alembic
+migration (`a1f2c3d4e5f6`).
+
+### Added
+- **WebAuthn / passkeys (card 002)** — `backend/app/api/webauthn.py` + `UserPasskey` /
+  `WebAuthnChallenge` models. Endpoints: `GET /api/v1/auth/webauthn/config`,
+  `POST /api/v1/auth/webauthn/register/options|verify`, `GET/DELETE /api/v1/auth/webauthn/passkeys[/{id}]`,
+  `POST /api/v1/auth/webauthn/login/options|verify`. Server-side single-use challenges
+  (5 min TTL), RP ID / origin verification via the `webauthn` library (COSE/CBOR parsing),
+  sign-counter clone/replay guard, session issuance (`ats_...`), audit rows
+  (`user.passkey_register`, `auth.login` method=webauthn). Config:
+  `AEGISTRACE_WEBAUTHN_RP_ID`, `AEGISTRACE_WEBAUTHN_RP_NAME`, `AEGISTRACE_WEBAUTHN_ORIGIN`.
+  No console enrolment UI yet (API-only in this release; documented).
+- **SAML 2.0 SSO (card 003)** — `backend/app/core/saml.py` + `backend/app/api/saml.py` +
+  `SamlState` model + `AuthProvider.SAML`. HTTP-POST Web SSO profile: SP metadata
+  (`GET /api/v1/auth/saml/metadata`), redirect AuthnRequest (`GET /api/v1/auth/saml/start`),
+  ACS (`POST /api/v1/auth/saml/acs`) with enveloped XML signature verification via
+  `signxml` against the configured IdP X.509 cert, Issuer/Destination/Audience/Recipient
+  and NotBefore/NotOnOrAfter checks with clock skew, assertion-ID replay protection,
+  Enterprise `sso` entitlement gating, optional JIT provisioning, allowed-domain filter,
+  and `auth.login` audit rows (method=saml). Disabled unless `AEGISTRACE_SAML_ENABLED=true`
+  plus IdP entity/SSO URL/cert are configured.
+- **SCIM 2.0 provisioning (card 003)** — `backend/app/api/scim.py` + `ScimGroup` model.
+  `/scim/v2/ServiceProviderConfig`, `/Users` (list with simple `userName eq` filter,
+  create 201, get, PATCH active/displayName/userName/roles, DELETE = deactivate + revoke
+  sessions), `/Groups` (create/list/get/delete, static membership). Admin principal
+  scoped to its own tenant, requires `AEGISTRACE_SCIM_ENABLED=true` + Enterprise plan.
+- **Pluggable signer boundary (card 005)** — `backend/app/evidence/signer.py` defines the
+  `Signer` protocol (`sign`, `public_key`, `public_key_pem`), `LocalEd25519Signer`,
+  `PemEd25519Signer` (PEM injected via `AEGISTRACE_SIGNER_KEY_PEM`; private key never
+  persisted to disk), `ExternalKeySigner` / `make_external_signer` adapter boundary for
+  KMS / HSM / Sigstore signers, and `build_signer(settings)` mode selection
+  (`AEGISTRACE_SIGNER_MODE=local|pem|external`). Key registry seeds the public PEM for
+  injected keys and verifies the injected key matches the registered public key.
+
+### Tests
+- `backend/tests/test_signer.py` (4 tests), `backend/tests/test_webauthn.py` (1 full ceremony
+  test with a software ES256 authenticator incl. wrong origin, replay, counter, unknown
+  credential), `backend/tests/test_saml_scim.py` (4 tests: disabled/metadata, signed SAML
+  full flow + rejection matrix, SCIM gates, SCIM user lifecycle + groups + cross-tenant
+  isolation). Full backend suite: **212 passed** (SQLite). Migration gate: zero schema drift.
+
 ## [0.10.1] — 2027-01-02
 
 Audit-fix release from the Startup Lifecycle Audit phase: two independent fresh-context

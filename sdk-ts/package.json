@@ -1,6 +1,6 @@
 {
   "name": "@aegistrace/sdk",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "AegisTrace TypeScript/Node SDK — hash-by-default execution evidence for AI agents (zero dependencies, ESM, Node >= 18)",
   "type": "module",
   "main": "./index.js",

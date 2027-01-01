@@ -222,3 +222,30 @@ Limitations:
 - Spans are recorded for all non-probe requests, including unauthenticated 401/404s; the
   buffer is bounded by count (`AEGISTRACE_OTEL_MAX_BUFFER`) and each `url.path` by 1024
   characters, so the worst-case buffered payload is bounded.
+
+## WebAuthn / passkeys (v0.11.0)
+
+- Config: `AEGISTRACE_WEBAUTHN_RP_ID` (defaults to the request host name), `AEGISTRACE_WEBAUTHN_RP_NAME` (default `AegisTrace`), `AEGISTRACE_WEBAUTHN_ORIGIN` (expected browser origin, e.g. `https://console.example.com`; defaults from request scheme/host).
+- Endpoints: `GET /api/v1/auth/webauthn/config`, `POST /api/v1/auth/webauthn/register/options` + `/verify` (requires signed-in session), `GET/DELETE /api/v1/auth/webauthn/passkeys[/{id}]`, `POST /api/v1/auth/webauthn/login/options` + `/verify` (returns a normal `ats_...` session).
+- Challenges are single-use rows in `webauthn_challenges` with a 5-minute TTL; the sign counter stored on `user_passkeys` rejects backwards counters (cloned authenticator).
+- Limitation: passkey enrollment/login is API-only in v0.11.0 (no console UI yet).
+
+## SAML 2.0 SSO (v0.11.0)
+
+- Enable with `AEGISTRACE_SAML_ENABLED=true` plus `AEGISTRACE_SAML_IDP_ENTITY_ID`, `AEGISTRACE_SAML_IDP_SSO_URL`, `AEGISTRACE_SAML_IDP_X509_CERT` (IdP signing cert PEM). SP identity: `AEGISTRACE_SAML_SP_ENTITY_ID`, `AEGISTRACE_SAML_ACS_URL` (`POST .../api/v1/auth/saml/acs`).
+- Optional: `AEGISTRACE_SAML_ALLOWED_DOMAINS`, `AEGISTRACE_SAML_AUTO_PROVISION` (default true), `AEGISTRACE_SAML_DEFAULT_ROLE` (default `viewer`), `AEGISTRACE_SAML_CLOCK_SKEW_SECONDS` (default 120).
+- Responses must carry an enveloped XML signature verifiable against the configured IdP cert (`signxml`); unsigned or wrongly-signed responses are rejected. Assertion IDs are single-use (replay rejected). Enterprise plan (`sso` entitlement) required for provisioning.
+- SP metadata: `GET /api/v1/auth/saml/metadata`.
+
+## SCIM 2.0 provisioning (v0.11.0)
+
+- Enable with `AEGISTRACE_SCIM_ENABLED=true` and an Enterprise-plan tenant admin API key/session (`/scim/v2/*`).
+- Users: `GET/POST /scim/v2/Users`, `GET/PATCH/DELETE /scim/v2/Users/{id}`; groups: `GET/POST /scim/v2/Groups`, `GET/DELETE /scim/v2/Groups/{id}`. PATCH/DELETE on users deactivates and revokes sessions.
+- Limitation: groups are static membership lists (not mapped to RBAC roles); SCIM-provisioned users have no local password and are expected to sign in via SSO.
+
+## Pluggable signer (v0.11.0)
+
+- `AEGISTRACE_SIGNER_MODE=local` (default): file-backed Ed25519 key at `AEGISTRACE_SIGNING_KEY_PATH`.
+- `AEGISTRACE_SIGNER_MODE=pem` or `external` with `AEGISTRACE_SIGNER_KEY_PEM`: the Ed25519 private key PEM is injected from a secret manager; it is never written to disk (`private_key_file` stays NULL in `signing_keys`, and the registry stores only the public PEM).
+- External KMS / HSM / Sigstore adapters plug in through `backend.app.evidence.signer.make_external_signer(key_id=..., public_key_pem=..., sign_fn=...)` (or an equivalent object implementing `sign(payload)->bytes` and `public_key()`); no cloud KMS SDK is shipped in this release. Verification stays offline against the published public key (`aegistrace-verify dsse`).
+
