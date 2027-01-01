@@ -1,30 +1,30 @@
 {
   "manifest_version": "1",
   "product": "aegistrace",
-  "version": "0.8.0",
-  "generated_at": "2026-12-31T16:54:52.995929+00:00",
-  "commit": "878b6866a30244d9bf2d8100d9f6507ad286ff8c",
+  "version": "0.9.0",
+  "generated_at": "2027-01-01T07:03:08.045071+00:00",
+  "commit": "e12319f1b8a1ed99b64999d1a34709f9fc6b8abe",
   "worktree_dirty": false,
   "artefacts": [
     {
       "name": "docs/sbom/aegistrace.cdx.json",
-      "sha256": "sha256:b1f94063abddf08ae26de89840b0e2e26c586c83a896bfefb5fe289ebec31e99",
+      "sha256": "sha256:81c3d26085c557a691e36a6e536c01d3a1ae48ad7ca6154e036cf7c18454dc5a",
       "bytes": 14708
     },
     {
       "name": "docs/benchmarks/attackbench-results.json",
-      "sha256": "sha256:3bf14db60f24db10a9fd77d5f52e14e6671a461c648fcf848ebc68e6d0a12df1",
+      "sha256": "sha256:34d1bdc4b661bf67b06747452873c51f57a7977bfa8c8d925f7c9f780a42937e",
       "bytes": 9857
     },
     {
       "name": "docs/benchmarks/detection-bench-results.json",
-      "sha256": "sha256:67dac7e781c307764a665c2ab5149d4391d2b22ecb1b1d6fac40a580edca25cb",
-      "bytes": 7562
+      "sha256": "sha256:704acbf9d87935b556cd5bc1a779444d1671b0bd3e6caf27e1dc72ce76c2f495",
+      "bytes": 8697
     },
     {
       "name": "docs/benchmarks/perf-results.json",
-      "sha256": "sha256:c9d7eb604b6937b51f035a1ff3647b4cc9e1e32b0c7da32f57634f78fc32330f",
-      "bytes": 840
+      "sha256": "sha256:1175f8e4464afa4d5c2b29c680d804cce1eb7166c00c83fc8c7397af08065c5c",
+      "bytes": 839
     }
   ]
 }
