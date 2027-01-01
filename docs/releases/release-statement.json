@@ -4,15 +4,15 @@
     {
       "name": "aegistrace@0.10.0",
       "digest": {
-        "sha256": "d527547ea4da29e19a8cfc20d6f2e60168068badfe5d9eed35fde6c5ca056f8c"
+        "sha256": "addd901a15672e6f727644346b652736093005540123e3de40fae4acd5e4a439"
       }
     }
   ],
   "predicateType": "https://aegistrace.dev/attestations/release-manifest/v1",
   "predicate": {
     "version": "0.10.0",
-    "commit": "2692d5fd59f1949afbce405edf369161a2082f33",
-    "manifest_sha256": "sha256:d527547ea4da29e19a8cfc20d6f2e60168068badfe5d9eed35fde6c5ca056f8c",
+    "commit": "878c0a64607695ef7baeba0267497277c94a02b7",
+    "manifest_sha256": "sha256:addd901a15672e6f727644346b652736093005540123e3de40fae4acd5e4a439",
     "artefacts": [
       {
         "name": "docs/sbom/aegistrace.cdx.json",
@@ -35,6 +35,6 @@
         "bytes": 840
       }
     ],
-    "generated_at": "2027-01-01T15:12:51.279873+00:00"
+    "generated_at": "2027-01-01T15:30:58.373552+00:00"
   }
 }
