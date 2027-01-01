@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { TrustBadge } from "@/components/ui";
-
 function CertStatusBadge({ status }: { status: string }) {
   const active = status === "ACTIVE";
   return (

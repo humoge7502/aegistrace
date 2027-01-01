@@ -14,6 +14,19 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.9 (added on top of v0.8)
+
+| Area | Capability |
+|---|---|
+| **Rate limiter fix** | Bounded LRU-ish eviction instead of clearing all buckets at capacity (closes a DoS bypass) |
+| **Signing-key live sync** | Key rotation immediately updates in-memory signer + startup resolves active registry key |
+| **Observability** | `/readyz` checks DB + signing key; `/metrics` adds HTTP counters, bounded p50/p95 latency, queue depth, pending approvals |
+| **Detections v1.1** | 14 rules: AT-D013 self-referential rerun claim, AT-D014 remote MCP transport outside contract |
+| **Provenance Explorer** | `/app/graph` — forward/reverse causal traversal with per-hop confidence and basis |
+| **Evidence** | `/api/v1/evidence/chain/verify-full`, evidence-bundle download from execution detail, CSP/Permissions-Policy/HSTS headers |
+| **SDK robustness** | Python collector dedupes by `event_id`, atomic spool writes, single-store failure handling |
+| **Deployment** | Fixed Docker frontend standalone build; compose adds worker + healthchecks |
+
 ## What's in v0.8 (added on top of v0.7)
 
 | Area | Capability |
@@ -123,31 +136,25 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.8-REPORT.md` · `docs/reports/V0.7-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.9-REPORT.md` · `docs/reports/V0.8-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.8.0)
+## Honest status (v0.9.0)
 
-**Verified in this repository:** 151 backend tests passing (SQLite) and 150 passed + 1 SQLite-only skip on PostgreSQL 16 + 20 TypeScript SDK tests (19 unit + 1 live integration), AttackBench 14/14 + DetectionBench 12/12
-with benign controls (same-author fixtures), migration upgrade from v0.1 with zero drift,
-offline bundle/DSSE verification via CLI, SQLite backup/restore drill with chain
-verification, frontend build + live SSR smoke of all console pages, and a Playwright
-browser E2E (34 checks: API-key login, 13 pages, detection triage, investigation + note
-creation, console-user password login, session browsing, logout redirect, generic
-wrong-password error, MFA enrollment + TOTP prompt + code login, admin session revoke via
-proxy DELETE). Concurrent load probe: 2,400 events, 0 errors, chains valid on SQLite (376 ev/s, p50
-53 ms, p95 2.1 s) and on PostgreSQL 16 (88 ev/s, p50 1.0 s, p95 4.5 s — round-trip-bound
-local Docker setup, not a tuned benchmark). PostgreSQL restore drill: counts match, chains
-valid. TypeScript SDK: 20/20 Node tests. Full v0.8 specifics:
-`docs/reports/V0.8-REPORT.md`; v0.7: `docs/reports/V0.7-REPORT.md`; v0.6:
-`docs/reports/V0.6-REPORT.md`; v0.5:
-`docs/reports/V0.5-REPORT.md`; v0.4: `docs/reports/V0.4-REPORT.md`; v0.3:
-`docs/reports/V0.3-REPORT.md`.
+**Verified in this repository:** 161 backend tests passing on SQLite (151 v0.8 baseline + 10
+v0.9 hardening tests), AttackBench 14/14 + 3 benign controls, DetectionBench 14/14 + 4
+benign controls (rules v1.1.0), migration upgrade from v0.1 with zero drift, ruff and bandit
+(medium+) clean, secret scan clean, SBOM 0.9.0 (47 components), offline bundle/DSSE
+verification via CLI, Python SDK + TypeScript SDK tests (20/20: 19 unit + 1 live skipped),
+frontend lint clean and production build succeeds including `/app/graph`, and the
+reproducible killer demo runs end-to-end. Full v0.9 specifics: `docs/reports/V0.9-REPORT.md`;
+v0.8: `docs/reports/V0.8-REPORT.md`.
 
-**Not verified / not present:** OIDC against a real IdP (local stub only), live provider API
-calls (stub-verified only), Docker compose run (no daemon in build env), PostgreSQL load
-tests, independent penetration test or
-certification, SSO/OIDC, host-level (TEE) attestation, distributed rate limiting,
-production deployment. See `docs/reports/V0.2-REPORT.md` for the full claims matrix.
+**Not verified / not present (unchanged from v0.8 unless noted):** OIDC against a real IdP
+(local stub only), live provider API calls (stub-verified only), Docker compose full-stack
+run (no Docker daemon in build env), tuned PostgreSQL performance, PITR/WAL archiving,
+independent penetration test or certification, host-level TEE attestation, remote CI
+execution (workflows written; gates pass locally), production deployment.
+See `docs/reports/V0.8-REPORT.md` §4 for the complete open list.
 
 ## License
 

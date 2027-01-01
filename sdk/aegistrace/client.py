@@ -96,14 +96,34 @@ class CollectorClient:
             return []
         return events[-self._max_buffer:]
 
+    def _spool_ids(self, events: list[dict]) -> list[str]:
+        return [e.get("event_id") for e in events if isinstance(e, dict) and e.get("event_id")]
+
+    def _dedupe_events(self, events: list[dict]) -> list[dict]:
+        """Drop duplicate event_ids while preserving order (last write wins)."""
+        seen: set[str] = set()
+        out: list[dict] = []
+        for ev in reversed(events):
+            if isinstance(ev, dict):
+                eid = ev.get("event_id")
+                if eid and eid in seen:
+                    continue
+                if eid:
+                    seen.add(eid)
+            out.append(ev)
+        out.reverse()
+        return out
+
     def _write_spool(self, events: list[dict]) -> None:
         if self._spool is None:
             return
         try:
             self._spool.parent.mkdir(parents=True, exist_ok=True)
-            trimmed = events[-self._max_buffer:]
-            self._spool.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in trimmed),
-                                   encoding="utf-8")
+            trimmed = self._dedupe_events(events)[-self._max_buffer:]
+            tmp = self._spool.with_suffix(self._spool.suffix + ".tmp")
+            tmp.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in trimmed),
+                           encoding="utf-8")
+            tmp.replace(self._spool)
         except OSError:
             pass
 
@@ -116,9 +136,12 @@ class CollectorClient:
 
     def _post(self, batch: list[dict]) -> None:
         assert self._client is not None and self.api_key
-        # merge any previously spooled events first, then this batch (bounded)
+        # merge any previously spooled events first, then this batch (bounded),
+        # deduplicated by event_id so a retried/requeued spool never duplicates.
         spooled = self._read_spool() if self._spool is not None else []
-        combined = (spooled + batch)[-self._max_buffer:]
+        combined = self._dedupe_events(spooled + batch)[-self._max_buffer:]
+        if not combined:
+            return
 
         for attempt in range(self.max_retries):
             try:
@@ -137,6 +160,8 @@ class CollectorClient:
                         RuntimeWarning, stacklevel=2)
                     self._clear_spool()
                     return
+                if resp.status_code == 429 or resp.status_code >= 500:
+                    raise RuntimeError(f"retryable HTTP {resp.status_code}")
                 resp.raise_for_status()
                 self._clear_spool()
                 return
@@ -144,12 +169,13 @@ class CollectorClient:
                 if attempt + 1 < self.max_retries and self.backoff_base:
                     time.sleep(self.backoff_base * (2 ** attempt))
 
-        # fail safe: requeue in memory (bounded) and persist to spool if configured
-        with self._lock:
-            self._buffer = combined + self._buffer
-            del self._buffer[self._max_buffer:]
+        # fail safe: requeue in memory (bounded, deduped) and persist to spool if configured.
+        # Only write to spool OR memory (never both) so a later flush doesn't double-send.
         if self._spool is not None:
             self._write_spool(combined)
+        else:
+            with self._lock:
+                self._buffer = self._dedupe_events(combined + self._buffer)[-self._max_buffer:]
 
     def flush(self) -> int:
         """Force-send buffered events; returns number still pending."""
@@ -168,7 +194,10 @@ class CollectorClient:
 
     def pending(self) -> int:
         with self._lock:
-            return len(self._buffer)
+            n = len(self._buffer)
+        if self._spool is not None and self._spool.exists():
+            n += len(self._read_spool())
+        return n
 
     # --- convenience event builders -------------------------------------------------
 

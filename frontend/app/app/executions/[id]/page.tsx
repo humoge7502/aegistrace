@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { Card, SeverityBadge, TrustBadge } from "@/components/ui";
 import { fmtDate, shortDigest } from "@/lib/trust";
 import CertificateCard from "@/components/CertificateCard";
+import EvidenceExportButton from "@/components/EvidenceExportButton";
 import GraphViewer, { type GraphEdge, type GraphNode } from "@/components/GraphViewer";
 
 type Passport = {
@@ -64,7 +65,10 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             {fmtDate(ex.started_at)} → {fmtDate(ex.finished_at)}
           </p>
         </div>
-        <Link href="/app/executions" className="text-sm text-ink-dim hover:text-ink">← all executions</Link>
+        <div className="flex items-center gap-3">
+          <EvidenceExportButton executionId={ex.id} />
+          <Link href="/app/executions" className="text-sm text-ink-dim hover:text-ink">← all executions</Link>
+        </div>
       </header>
 
       {hasDeviation ? (

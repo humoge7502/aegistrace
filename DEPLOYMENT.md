@@ -1,4 +1,4 @@
-# AegisTrace Deployment Guide (v0.2)
+# AegisTrace Deployment Guide (v0.9.0)
 
 ## 1. Local development (no external services)
 
@@ -26,7 +26,10 @@ cd deploy
 POSTGRES_PASSWORD='<strong-password>' AEGISTRACE_BOOTSTRAP_KEY='at_<random>' docker compose up --build
 ```
 Services: `postgres:16-alpine` (health-checked), `backend` (Python 3.13 slim, non-root user,
-`/keys` volume for signing keys, `/data` for SQLite default), `frontend` (Next.js standalone).
+`/keys` volume for signing keys, async ingestion with DB rate limiting + JSON logs, healthcheck),
+`worker` (`python -m backend.app.collect.worker` for queued ingestion), `frontend` (Next.js
+standalone, healthcheck). The frontend Dockerfile now sets `STANDALONE=1` for its build stage
+so `.next/standalone` is produced as expected by the runtime stage.
 
 **Verification status:** compose files are maintained and covered by the same Dockerfiles CI
 builds, but the stack has **not been run in this build environment** (no Docker daemon was
@@ -47,6 +50,11 @@ All settings are environment variables prefixed `AEGISTRACE_`; see `.env.example
 | Variable | Default | Notes |
 |---|---|---|
 | `DATABASE_URL` | SQLite `backend/data/aegistrace.db` | Use PostgreSQL in production: `postgresql://…` (or `postgres://…`) is routed through psycopg v3 automatically; install with `pip install -e "./backend[postgres]"`. Validated against PostgreSQL 16 (full test suite + load probe + restore drill, see `docs/reports/V0.8-REPORT.md`) |
+| `DB_POOL_SIZE` | `10` | PostgreSQL connection pool size (ignored for SQLite) |
+| `DB_MAX_OVERFLOW` | `20` | PostgreSQL max overflow connections |
+| `DB_POOL_TIMEOUT` | `30` | Pool checkout timeout (seconds) |
+| `DB_POOL_RECYCLE` | `1800` | Recycle connections after N seconds |
+| `DB_STATEMENT_TIMEOUT_MS` | `30000` | PostgreSQL `statement_timeout` per session (0 = off) |
 | `SIGNING_KEY_PATH` | `backend/keys/at_ed25519.pem` | Mount a persistent volume; never in VCS |
 | `KEY_ID` | `aegistrace-dev-1` | Registry id of the initial key |
 | `BOOTSTRAP_KEY` | random, printed once | Set explicitly in non-interactive deploys |

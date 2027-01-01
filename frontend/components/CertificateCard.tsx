@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Card, JsonEvidence, TrustBadge } from "@/components/ui";
+import { Card, JsonEvidence } from "@/components/ui";
 import { fmtDate } from "@/lib/trust";
 
 export default function CertificateCard({

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Card, TrustBadge } from "@/components/ui";
-import { fmtDate, shortDigest } from "@/lib/trust";
+import { shortDigest } from "@/lib/trust";
 
 type ComponentRow = {
   id: string; kind: string; name: string; version: string | null;

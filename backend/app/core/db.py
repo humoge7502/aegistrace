@@ -32,6 +32,7 @@ def normalize_database_url(url: str) -> str:
 
 def make_engine(database_url: str | None = None) -> Engine:
     url = normalize_database_url(database_url or get_settings().database_url)
+    settings = get_settings()
     kwargs: dict = {"future": True}
     if url.startswith("sqlite"):
         # 30s busy timeout: concurrent writers queue instead of failing with "database is locked"
@@ -39,6 +40,10 @@ def make_engine(database_url: str | None = None) -> Engine:
     elif url.startswith("postgresql"):
         # recycle dead connections quietly (matters behind proxies / PG restarts)
         kwargs["pool_pre_ping"] = True
+        kwargs["pool_size"] = max(1, int(settings.db_pool_size))
+        kwargs["max_overflow"] = max(0, int(settings.db_max_overflow))
+        kwargs["pool_timeout"] = max(1, int(settings.db_pool_timeout))
+        kwargs["pool_recycle"] = max(60, int(settings.db_pool_recycle))
     engine = create_engine(url, **kwargs)
 
     if url.startswith("sqlite"):
@@ -55,6 +60,17 @@ def make_engine(database_url: str | None = None) -> Engine:
             except Exception:  # pragma: no cover - e.g. read-only or in-memory files
                 pass
             cursor.close()
+
+    elif url.startswith("postgresql") and int(settings.db_statement_timeout_ms) > 0:
+
+        @event.listens_for(engine, "connect")
+        def _pg_timeout(dbapi_conn, _record):  # pragma: no cover - driver hook
+            try:
+                cursor = dbapi_conn.cursor()
+                cursor.execute(f"SET statement_timeout TO {int(settings.db_statement_timeout_ms)}")
+                cursor.close()
+            except Exception:
+                pass
 
     return engine
 

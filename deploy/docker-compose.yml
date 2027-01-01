@@ -24,11 +24,38 @@ services:
       AEGISTRACE_SIGNING_KEY_PATH: /keys/at_ed25519.pem
       AEGISTRACE_BOOTSTRAP_KEY: ${AEGISTRACE_BOOTSTRAP_KEY:?set AEGISTRACE_BOOTSTRAP_KEY}
       AEGISTRACE_CORS_ORIGINS: '["http://localhost:3000"]'
+      AEGISTRACE_INGEST_ASYNC: "true"
+      AEGISTRACE_INGEST_WORKER_ENABLED: "false"
+      AEGISTRACE_RATE_LIMIT_BACKEND: "db"
+      AEGISTRACE_LOG_JSON: "true"
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - "8420:8420"
+    volumes:
+      - keys:/keys
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8420/readyz')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    command: ["python", "-m", "backend.app.collect.worker"]
+    environment:
+      AEGISTRACE_DATABASE_URL: postgresql+psycopg://aegistrace:${POSTGRES_PASSWORD}@postgres:5432/aegistrace
+      AEGISTRACE_SIGNING_KEY_PATH: /keys/at_ed25519.pem
+      AEGISTRACE_INGEST_ASYNC: "true"
+      AEGISTRACE_LOG_JSON: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
     volumes:
       - keys:/keys
 
@@ -42,6 +69,11 @@ services:
       - backend
     ports:
       - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
 volumes:
   pgdata:

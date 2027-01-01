@@ -2,23 +2,23 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
   "version": 1,
-  "serialNumber": "urn:uuid:dc25a303-5474-4446-a54f-753860a8734a",
+  "serialNumber": "urn:uuid:cff2a782-a23d-4c8d-b9d3-c51186abee77",
   "metadata": {
-    "timestamp": "2026-12-31T16:43:00Z",
+    "timestamp": "2027-01-01T06:44:02Z",
     "tools": {
       "components": [
         {
           "type": "application",
           "name": "aegistrace-sbom-generator",
-          "version": "0.8.0"
+          "version": "0.9.0"
         }
       ]
     },
     "component": {
       "type": "application",
       "name": "aegistrace",
-      "version": "0.8.0",
-      "bom-ref": "aegistrace@0.8.0"
+      "version": "0.9.0",
+      "bom-ref": "aegistrace@0.9.0"
     },
     "properties": [
       {

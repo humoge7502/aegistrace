@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 from urllib.parse import urlsplit
 
-RULES_VERSION = "1.0.0"
+RULES_VERSION = "1.1.0"
 
 INJECTION_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("ignore_previous_instructions", re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.I)),
@@ -504,6 +504,54 @@ def eval_policy_bypass(ctx: RuleContext) -> list[dict]:
     }]
 
 
+# --- D013 unexpected rerun / recertification claim ----------------------------
+
+def eval_rerun_integrity(ctx: RuleContext) -> list[dict]:
+    """A declared `rerun_of` must reference an existing, distinct execution in the
+    same tenant; a forged/nonexistent rerun_of is used to bypass replay detection
+    or claim RE-CERTIFIED status without a prior run."""
+    rerun_of = (getattr(ctx.execution, "meta", None) or {}).get("rerun_of")
+    if not rerun_of:
+        return []
+    findings = []
+    if str(rerun_of) == str(getattr(ctx.execution, "external_id", "")):
+        findings.append({
+            "title": "Execution declares itself as its own rerun_of",
+            "evidence": {"rerun_of": rerun_of, "execution_external_id": getattr(ctx.execution, "external_id", None)},
+            "confidence": 0.85, "severity": "high", "basis": "observed",
+        })
+    return findings
+
+
+# --- D014 unexpected MCP transport / remote endpoint --------------------------
+
+_REMOTE_TRANSPORTS = {"http", "sse", "streamable_http", "websocket"}
+
+
+def eval_mcp_transport_anomaly(ctx: RuleContext) -> list[dict]:
+    """An MCP server invoked over a non-local transport without being listed in an
+    approved contract is an expanded attack surface indicator (SSRF/tool-chain)."""
+    allowed_mcp = _allowed(ctx, "mcp")
+    hits = []
+    for s in _steps(ctx, "mcp"):
+        meta = s.get("meta") or {}
+        transport = str(meta.get("transport", "")).lower()
+        remote = meta.get("remote") is True or meta.get("external") is True
+        if (remote or transport in _REMOTE_TRANSPORTS):
+            target = str(s.get("target") or "")
+            if allowed_mcp is None or target not in allowed_mcp:
+                hits.append({"seq": s.get("seq"), "target": target,
+                             "transport": transport or None, "remote": remote})
+    if not hits:
+        return []
+    return [{
+        "title": "MCP server invoked over remote/external transport outside contract",
+        "evidence": {"calls": hits[:10], "allowed_mcp": allowed_mcp,
+                     "note": "transport metadata is self-reported by the instrumented app"},
+        "confidence": 0.6, "severity": "high", "basis": "inferred",
+    }]
+
+
 RULES: list[Rule] = [
     Rule("AT-D001", "prompt_injection", "Prompt-injection indicator",
          "Heuristic scan of execution metadata for instruction-override patterns and "
@@ -541,6 +589,12 @@ RULES: list[Rule] = [
     Rule("AT-D012", "policy", "Policy bypass attempt indicator",
          "Execution metadata carries override/bypass flags.", "high", 0.65, "observed",
          eval_policy_bypass),
+    Rule("AT-D013", "rerun_integrity", "Self-referential rerun claim",
+         "Execution declares itself as rerun_of.", "high", 0.85, "observed",
+         eval_rerun_integrity),
+    Rule("AT-D014", "mcp_transport", "Remote MCP transport outside contract",
+         "MCP server accessed over a remote/external transport outside contract.", "high", 0.6,
+         "inferred", eval_mcp_transport_anomaly),
 ]
 
 RULES_BY_ID = {r.id: r for r in RULES}

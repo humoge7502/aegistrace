@@ -57,6 +57,13 @@ def rotate_key(request: Request, approval_id: str | None = None,
     audit_record(db, auth, "signing_key.rotate", "signing_key", new_row.key_id,
                  {"algorithm": new_row.algorithm})
     request.app.state.signer_cache.pop(new_row.key_id, None)
+    # refresh active key material on the app so subsequent issuances use it immediately
+    from backend.app.core.crypto import public_key_pem
+    active_key, active_key_id = key_service.get_active_signer(
+        db, settings, request.app.state.signer_cache)
+    request.app.state.signing_key = active_key
+    request.app.state.public_key_pem = public_key_pem(active_key)
+    request.app.state.key_id = active_key_id
     db.flush()
     return key_service.key_dict(new_row, include_public=True)
 
@@ -116,6 +123,18 @@ def chain_checkpoint(request: Request, db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="tenant not found")
     key, key_id = key_service.get_active_signer(db, request.app.state.settings)
     return checkpoint_service.build_checkpoint(db, tenant, tenant.name, key, key_id)
+
+
+@router.get("/evidence/chain/verify-full", tags=["evidence"])
+def verify_chains_detailed(db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
+    """Detailed verification including chain continuity and key registry status."""
+    require_role(auth, allowed=READ_ROLES)
+    result = chain_service.verify_all_chains(db, tenant_uuid(auth))
+    keys = db.execute(
+        select(models.SigningKey).order_by(models.SigningKey.created_at.desc())
+    ).scalars().all()
+    result["signing_keys"] = [key_service.key_dict(k, include_public=True) for k in keys]
+    return result
 
 
 @router.get("/audit/verify", tags=["evidence"])

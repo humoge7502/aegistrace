@@ -19,6 +19,11 @@ class Settings(BaseSettings):
 
     # --- storage ---
     database_url: str = f"sqlite:///{(REPO_ROOT / 'backend' / 'data' / 'aegistrace.db').as_posix()}"
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout: int = 30
+    db_pool_recycle: int = 1800
+    db_statement_timeout_ms: int = 30000  # PostgreSQL statement_timeout applied per session (0 = off)
 
     # --- signing ---
     signing_key_path: Path = REPO_ROOT / "backend" / "keys" / "at_ed25519.pem"

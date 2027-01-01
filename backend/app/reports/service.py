@@ -200,7 +200,7 @@ def compliance_report_markdown(report: dict) -> str:
         "",
         f"- Generated: {report['generated_at']}",
         f"- Period: last {report['period']['days']} days "
-        f"({report['period']['from']} → {report['period']['to']})",
+        f"({report['period']['from']} â†’ {report['period']['to']})",
         f"- Plan: {report['tenant']['plan']}",
         "",
         "## Usage totals",
@@ -314,7 +314,7 @@ def inventory_cyclonedx(db: Session, tenant: models.Tenant) -> dict:
         "metadata": {
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "tools": {"components": [{"type": "application", "name": "aegistrace-inventory",
-                                      "version": "0.8.0"}]},
+                                      "version": "0.9.0"}]},
             "component": {"type": "application", "name": f"aegistrace-tenant:{tenant.name}",
                           "bom-ref": f"tenant:{tenant.id}"},
             "properties": [{"name": "aegistrace:tenant_id", "value": str(tenant.id)}],

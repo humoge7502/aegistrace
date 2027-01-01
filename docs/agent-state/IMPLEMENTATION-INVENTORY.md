@@ -342,3 +342,36 @@ customer validation).
 **Counts after session:** SQLite 151 tests; PostgreSQL 150 passed + 1 skipped; TS SDK
 20/20; E2E 34/34; migration `854c7eeb501f` zero drift; SBOM 0.8.0; PG load + drill
 artefacts recorded; release manifest regenerated (DSSE).
+
+
+### 2027-01-01 — v0.9 security hardening, observability, detections v1.1, Provenance Explorer (COMPLETE — verified locally)
+
+Report: `docs/reports/V0.9-REPORT.md`; self-review: `V0.9-REVIEW.md`.
+
+Moved to **A (implemented + verified)**:
+- **Security**: `RateLimiter` bounded eviction replaces full `clear()` (regression test);
+  extended security headers (CSP, Permissions-Policy, HSTS on HTTPS); signing-key rotation
+  refreshes in-memory `app.state` immediately and startup resolves the active registry key.
+- **Observability**: `/readyz` checks DB + signing key; `/metrics` adds HTTP counters,
+  bounded p50/p95 latency gauges per status class, pending-approvals gauge.
+- **Detections v1.1.0 (14 rules)**: AT-D013 self-referential rerun claim, AT-D014 remote
+  MCP transport outside contract; DetectionBench 14/14 + 4 benign.
+- **Evidence**: `GET /api/v1/evidence/chain/verify-full`; execution detail evidence-bundle
+  download button.
+- **Frontend**: `/app/graph` Causal Provenance Explorer (forward/backward traversal,
+  per-hop confidence/basis, edge markers) + sidebar/mobile nav entry; ESLint warnings cleaned.
+- **SDK**: Python collector spool dedupe by `event_id`, atomic spool write, single-store
+  failure handling, `pending()` includes spool.
+- **Deployment**: Dockerfile.frontend `STANDALONE=1` fix; compose worker service,
+  async ingest, DB rate-limiter, healthchecks; PG pool/statement-timeout settings.
+- **Docs**: README, CHANGELOG, ARCHITECTURE, SECURITY, THREAT_MODEL, API_REFERENCE,
+  DEPLOYMENT, OPERATIONS, `.env.example`, PROJECT-STATE.
+
+Still **E/F (roadmap)**: Websocket/multi-region, SAML/SCIM, WebAuthn, TOTP secret
+encryption, OTel export, live IdP/provider verification, PITR/WAL archiving, tuned PG
+benchmark, Docker Compose full-stack CI run, Sandbox/TEE host attestation, KMS/HSM/Sigstore,
+independent penetration test/audit, customer validation.
+
+**Counts after session:** SQLite 161 backend tests; TS SDK 20/20 (19 unit + 1 skipped);
+AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; migration `854c7eeb501f`
+zero drift; SBOM 0.9.0 (47 components); frontend lint clean + build includes `/app/graph`.

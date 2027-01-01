@@ -1,4 +1,4 @@
-# AegisTrace API Reference (v1, v0.2.0)
+# AegisTrace API Reference (v1, v0.9.0)
 
 Base URL: `http://<host>:8420`. All `/api/v1/*` endpoints (except `/keys/public`) require
 `X-API-Key: at_...` (or `Authorization: Bearer at_...`).
@@ -92,6 +92,7 @@ Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.en
 | POST | `/api/v1/keys/rotate` | admin | Retire active key, generate + activate new Ed25519 key. Old certificates keep verifying. Audited. |
 | POST | `/api/v1/keys/{key_id}/revoke` | admin | Body `{reason}`. Only non-active keys; certificates signed by it stop verifying. Audited. |
 | GET | `/api/v1/evidence/chain/verify` | read | Verify raw-event + audit hash chains (`valid`, checked, floor/head seq, errors). |
+| GET | `/api/v1/evidence/chain/verify-full` | read | Chain verification plus current signing-key registry status (`signing_keys`). |
 | GET | `/api/v1/evidence/chain/checkpoint` | read | Signed checkpoint of the tenant's chain heads: in-toto Statement v1 (`…/attestations/chain-checkpoint/v1`) + DSSE envelope. Capture with `scripts/anchor_checkpoints.py capture`, verify offline with `anchor_checkpoints.py verify --public-key <pem>` or `aegistrace-verify dsse`. |
 | GET | `/api/v1/audit/verify` | admin | Verify audit chain only. |
 
@@ -182,8 +183,8 @@ request, so role changes and disabling take effect immediately.
 | Path | Auth | Description |
 |---|---|---|
 | `/healthz` | none | Liveness `{status, version}`. |
-| `/readyz` | none | DB connectivity readiness (503 on failure). |
-| `/metrics` | admin key | Prometheus text counters (`events_ingested`, `events_queued`, `components_compromised`, `api_keys_rotated`, `detection_feedback`, `executions_erased`, ...) + `aegistrace_ingest_queue_depth` gauge. |
+| `/readyz` | none | DB connectivity + signing-key readiness (503 on failure); returns `key_id` when ready. |
+| `/metrics` | admin key | Prometheus text counters (`events_ingested`, `events_queued`, `components_compromised`, `api_keys_rotated`, `detection_feedback`, `executions_erased`, `http_requests_total`, `http_requests_errors_total`, ...) + `http_duration_ms_<2xx|4xx|5xx>_{p50,p95}_ms` gauges + `aegistrace_ingest_queue_depth` + `aegistrace_pending_approvals` gauges. |
 
 ## Errors
 

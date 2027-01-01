@@ -92,7 +92,17 @@ class RateLimiter:
             bucket = self._buckets.get(subject)
             if bucket is None:
                 if len(self._buckets) >= self.MAX_BUCKETS:
-                    self._buckets.clear()  # crude but bounded; honest DoS tradeoff
+                    # Evict only the oldest ~10% (FIFO/LRU-ish) instead of clearing all
+                    # buckets (clearing all resets rate limits for every active client
+                    # simultaneously — a DoS bypass vector).
+                    evict_n = max(1, self.MAX_BUCKETS // 10)
+                    for _ in range(evict_n):
+                        oldest = next(iter(self._buckets))
+                        self._buckets.pop(oldest, None)
                 bucket = TokenBucket(self.per_minute)
+                self._buckets[subject] = bucket
+            else:
+                # Move to end to approximate LRU ordering under dict insertion order
+                self._buckets.pop(subject)
                 self._buckets[subject] = bucket
         return bucket.allow()

@@ -1,6 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { Card, EmptyState, TrustBadge } from "@/components/ui";
-import { fmtDate } from "@/lib/trust";
+import { EmptyState } from "@/components/ui";
 import ComponentsClient from "@/components/ComponentsClient";
 
 type ComponentRow = {

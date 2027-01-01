@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { Card, EmptyState, JsonEvidence } from "@/components/ui";
+import { Card, JsonEvidence } from "@/components/ui";
 import { fmtDate } from "@/lib/trust";
 import SettingsClient from "@/components/SettingsClient";
 

@@ -2,6 +2,72 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.9.0] — 2027-01-01
+
+### Security & concurrency
+- **Bounded rate-limiter eviction**: `RateLimiter` no longer executes `clear()` when the
+  bucket map reaches `MAX_BUCKETS` (10,000) — that reset every client's token bucket at once
+  (a trivial DoS bypass). It now evicts the oldest ~10% of buckets and updates LRU order on
+  access. Regression test in `backend/tests/test_v09.py`.
+- **Security headers extended**: `Content-Security-Policy: default-src 'none'`,
+  `Permissions-Policy`, and `Strict-Transport-Security` (HTTPS requests only) added to every
+  API response.
+- **Signing-key rotation live sync**: `POST /api/v1/keys/rotate` now refreshes
+  `app.state.signing_key`, `public_key_pem` and `key_id` immediately (previously the
+  in-memory `app.state` stayed on the boot key until restart). Startup resolves the active
+  registry key so a rotated key is honoured after restarts.
+- **PostgreSQL connection pool + statement timeout**: `AEGISTRACE_DB_POOL_SIZE` (10),
+  `AEGISTRACE_DB_MAX_OVERFLOW` (20), `AEGISTRACE_DB_POOL_TIMEOUT` (30s),
+  `AEGISTRACE_DB_POOL_RECYCLE` (1800s) and `AEGISTRACE_DB_STATEMENT_TIMEOUT_MS` (30000ms)
+  now drive the PostgreSQL engine.
+
+### Observability & operations
+- **Expanded `/readyz`**: verifies database connectivity *and* that signing-key material is
+  loaded; returns `key_id` and `database: ok` when ready.
+- **Expanded `/metrics`** (admin-gated): HTTP request counter, bounded per-status-class
+  duration p50/p95 (2xx/4xx/5xx), `aegistrace_ingest_queue_depth`, and
+  `aegistrace_pending_approvals`.
+
+### Runtime detections (v1.1.0 — 14 rules)
+- **AT-D013** (`rerun_integrity`, observed): flags an execution that declares itself as its
+  own `rerun_of` (used to bypass replay detection or claim re-certification).
+- **AT-D014** (`mcp_transport`, inferred): flags MCP servers invoked over remote/external
+  transports (`http`, `sse`, `streamable_http`, `websocket`, or `remote: true`) outside a
+  registered allow-list.
+- DetectionBench extended with `self-rerun-claim` and `remote-mcp-transport` (14/14 attacks,
+  4/4 benign controls).
+
+### Evidence & verification
+- `GET /api/v1/evidence/chain/verify-full`: chain verification plus current signing-key
+  registry status in one response.
+- Execution detail page now offers **export evidence bundle** (downloads the signed bundle
+  for offline `aegistrace-verify bundle`).
+
+### SDK
+- **Python SDK collector**: `_post` now deduplicates by `event_id` when merging spooled +
+  buffered events, writes the spool atomically via temp-file replace, and on persistent
+  failure persists to *either* spool *or* memory (never both) so a later flush cannot
+  double-send; `flush()` sends spooled events when the buffer is empty; `pending()`
+  includes the spool.
+
+### Frontend & deployment
+- **Causal Provenance Explorer** (`/app/graph`): select any component or execution, traverse
+  forward (what depends on this) or backward (what influenced this) with explicit depth,
+  per-hop confidence and basis, and edge expected/deviation markers. Added to sidebar/mobile
+  navigation.
+- **Docker frontend build fixed**: `deploy/Dockerfile.frontend` now sets `STANDALONE=1` in the
+  build stage (`next.config.ts` only emits `.next/standalone` when `STANDALONE=1`).
+- **Docker Compose extended**: worker service (`python -m backend.app.collect.worker`) with
+  async ingestion and DB rate limiting, healthchecks for backend/worker/frontend.
+- ESLint warnings cleaned up (0 warnings on lint).
+
+### Test results at 0.9.0
+- Backend: **161 tests** (151 + 10 new in `test_v09.py`).
+- TypeScript SDK: 20/20 (19 unit + live skipped).
+- AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; baseline comparison and perf
+  harness run.
+- Frontend: lint clean, production build succeeds including `/app/graph`.
+
 ## [0.8.0] — 2026-12-31
 
 ### Verified — PostgreSQL 16 (closes the biggest untested claim from v0.6)

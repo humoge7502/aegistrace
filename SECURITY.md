@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.2.x | ✅ current |
-| 0.1.x | ⚠️ upgrade recommended (no signing-key registry / hash chains / detections) |
+| 0.9.x | ✅ current |
+| 0.2.x – 0.8.x | ⚠️ upgrade recommended |
 
 ## Reporting a vulnerability
 
@@ -73,12 +73,14 @@ denial-of-service by sheer bandwidth.
 - **Privacy**: content hashed by default (SDK + server-side re-sanitisation); secret
   patterns redacted on metadata; raw content only with explicit operator opt-in
   (`AEGISTRACE_ALLOW_CONTENT=true` or per-tenant `allow_content`). See `PRIVACY.md`.
-- **Abuse controls**: per-key token bucket (in-process) or shared fixed-window counters
-  (`AEGISTRACE_RATE_LIMIT_BACKEND=db`, multi-instance safe; falls back to memory on counter
-  errors), request body limits (`≤1000` events/batch, field lengths capped), parameter
-  clamping (`limit`, `offset`, `max_depth`), admin-gated metrics endpoint, security headers
-  (`nosniff`, `DENY`, `no-referrer`, `no-store`), CORS allow-list, request-id and W3C
-  `traceparent` headers, structured access logging (optional JSON).
+- **Abuse controls**: per-key token bucket with bounded LRU-ish eviction (in-process) or
+  shared fixed-window counters (`AEGISTRACE_RATE_LIMIT_BACKEND=db`, multi-instance safe;
+  falls back to memory on counter errors), request body limits (`≤1000` events/batch, field
+  lengths capped), parameter clamping (`limit`, `offset`, `max_depth`), admin-gated metrics
+  endpoint, security headers (`nosniff`, `DENY`, `no-referrer`, `no-store`,
+  `Content-Security-Policy: default-src 'none'`, `Permissions-Policy`, HSTS on HTTPS),
+  CORS allow-list, request-id and W3C `traceparent` headers, structured access logging
+  (optional JSON).
 - **Detection / trust**: deviations from the expected contract drive trust states; runtime
   detections are explicit heuristics (`basis` + `confidence`) and are alert-only unless the
   tenant policy enables `enforce_detections`.

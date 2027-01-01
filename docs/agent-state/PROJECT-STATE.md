@@ -1,24 +1,19 @@
 # AegisTrace — Project State
 
-_Updated: 2026-12-31 (v0.3.0). Every agent must read this file before modifying code, and update
+_Updated: 2027-01-01 (v0.9.0). Every agent must read this file before modifying code, and update
 it after completing a meaningful task._
 
 ## Current phase
 
-**v0.8.0 — PostgreSQL 16 validation: full suite on PG, PG migrations, PG load probe, PG restore drill, CI postgres job, NUL-byte fix — COMPLETE (verified locally).**
-Report: `docs/reports/V0.8-REPORT.md`. Previous: `docs/reports/V0.7-REPORT.md`,
-`docs/reports/V0.6-REPORT.md`, `docs/reports/V0.5-REPORT.md`, `docs/reports/V0.4-REPORT.md`,
-`docs/reports/V0.3-REPORT.md`, `docs/FINAL-REPORT.md` (v0.1.0). Inventory:
-`IMPLEMENTATION-INVENTORY.md`. Self-review: `V0.8-REVIEW.md`. Release manifest (DSSE):
-`docs/releases/` (regenerated for 0.8.0).
+**v0.9.0 — security hardening, observability, detections v1.1, Provenance Explorer, evidence
+verify-full, SDK spool robustness, Docker frontend fix — COMPLETE (verified locally).**
+Report: `docs/reports/V0.9-REPORT.md`. Previous: `docs/reports/V0.8-REPORT.md`. Inventory:
+`IMPLEMENTATION-INVENTORY.md`. Release manifest (DSSE): `docs/releases/` (0.9.0).
 
-Gates green on the build machine (2026-12-31): see `docs/reports/V0.8-REPORT.md` §1 —
-SQLite: 151 backend tests; PostgreSQL 16 (local Docker): 150 passed + 1 SQLite-only skip,
-`alembic upgrade head` clean, load probe 2,400 events / 0 errors / chains valid
-(88 ev/s round-trip bound), restore drill ok (12 raw events, 4 audit rows, counts match,
-chains valid); TS SDK 20/20 (19 unit + live); migration gate zero drift; ruff, bandit -ll,
-secret scan; SBOM 0.8.0; frontend lint 0 errors + build; E2E 34/34 (v0.7 tree, no
-console changes in v0.8); DSSE offline verification.
+Gates green on the build machine (2027-01-01): SQLite: **161 backend tests**; TS SDK 20/20
+(19 unit + 1 skipped); migration gate zero drift; ruff, bandit -ll, secret scan; SBOM 0.9.0
+(47 components); AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; frontend
+lint clean + production build (including `/app/graph`); DSSE offline verification.
 
 ## Architecture snapshot (v0.3)
 

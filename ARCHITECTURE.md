@@ -1,6 +1,6 @@
-# AegisTrace — Architecture (v0.2)
+# AegisTrace — Architecture (v0.9)
 
-_Status: reflects the implementation at v0.2.0. Detailed design notes and ADRs live in
+_Status: reflects the implementation at v0.9.0. Detailed design notes and ADRs live in
 `docs/architecture/` and `docs/decisions/`._
 
 ## 1. What AegisTrace is
@@ -93,7 +93,7 @@ zero dependencies, ESM) both emit the same schema-v2 event vocabulary; `aegistra
 | `collect/ingest.py` | event dispatch → raw chain → graph → deviations → detections → trust |
 | `collect/queue.py`, `worker.py` | async ingestion jobs, claim/process, worker thread/CLI |
 | `graph/service.py` | components/steps/outputs/edges, fingerprint, baseline comparison |
-| `detect/rules.py`, `engine.py` | detection rule catalogue + context builder + dedupe |
+| `detect/rules.py`, `engine.py` | detection rule catalogue (14 rules, AT-D001..D014, v1.1.0) + context builder + dedupe |
 | `trust/engine.py` | trust decisions, propagation, recovery, impact view |
 | `policy/engine.py` | default rules, effective rules, simulation |
 | `certs/service.py` | certificate build/issue/verify |
@@ -159,6 +159,15 @@ certificate, signer public key and a signed attestation over the bundle hash; th
 digests, prompt hashes and optional `allowed_destinations` / `document_hashes`. Withheld
 evidence (missing digest for a pinned target, unpinned expected prompt, missing expected
 step) is itself a deviation so runs cannot pass silently.
+
+**Causal provenance traversal.** `/app/graph` (console) and `GET /api/v1/graph/traverse`
+serve forward (what depends on this node) and backward (what influenced it) BFS over
+`edges`, bounded to depth ≤10, with per-hop confidence (observed causal edge 1.0; declared
+dependency 0.8) and explicit basis labels.
+
+**Runtime detections (v1.1).** 14 versioned rules AT-D001..D014; findings carry explicit
+`basis` (observed fact vs inferred heuristic), `confidence`, dedupe fingerprint, and
+operator feedback loop. Alert-only unless the tenant policy enables `enforce_detections`.
 
 ## 6. Scaling path
 

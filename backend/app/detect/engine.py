@@ -25,7 +25,7 @@ from backend.app.domain.enums import (
 )
 
 logger = logging.getLogger("aegistrace.detect")
-DETECTOR_VERSION = "1.0.0"
+DETECTOR_VERSION = "1.1.0"
 
 
 def detection_to_dict(d: models.Detection) -> dict:

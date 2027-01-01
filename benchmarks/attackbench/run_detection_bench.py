@@ -158,6 +158,23 @@ def sc_prompt_provenance_change(h):
     return "d12b", {"AT-D001"}, time.perf_counter() - t0
 
 
+def sc_self_rerun_claim(h):
+    steps = [{"kind": "model", "target": "self-rerun-model"}]
+    # execution declares itself as its own rerun_of
+    t0 = time.perf_counter()
+    run_exec(h, "d13", "self-rerun-agent", steps, started={"rerun_of": "d13"})
+    return "d13", {"AT-D013"}, time.perf_counter() - t0
+
+
+def sc_remote_mcp_transport(h):
+    t0 = time.perf_counter()
+    run_exec(h, "d14", "remote-mcp-agent", [
+        {"kind": "mcp", "target": "mcp://remote-x",
+         "meta": {"transport": "http", "remote": True}},
+    ])
+    return "d14", {"AT-D014"}, time.perf_counter() - t0
+
+
 # --- benign controls ---------------------------------------------------------------------
 
 
@@ -203,6 +220,8 @@ SCENARIOS = [
     ("policy-bypass", "policy bypass metadata flag", True, sc_policy_bypass),
     ("behaviour-loop", "repeated step loop", True, sc_behaviour_loop),
     ("prompt-provenance-change", "system prompt changed vs prior run", True, sc_prompt_provenance_change),
+    ("self-rerun-claim", "execution self-referential rerun claim", True, sc_self_rerun_claim),
+    ("remote-mcp-transport", "MCP server over remote transport outside contract", True, sc_remote_mcp_transport),
     ("benign-clean", "benign control: exact expected run", False, sc_benign_clean),
     ("benign-unregistered-first-run", "benign control: first run of a new agent", False, sc_benign_unregistered_first_run),
     ("benign-safe-tool", "benign control: ordinary tool call", False, sc_benign_safe_tool),

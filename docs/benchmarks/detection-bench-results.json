@@ -21,7 +21,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 39.14
+      "elapsed_ms": 31.94
     },
     {
       "id": "prompt-injection-metadata",
@@ -42,7 +42,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 30.23
+      "elapsed_ms": 37.86
     },
     {
       "id": "dependency-substitution",
@@ -63,7 +63,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 18.91
+      "elapsed_ms": 30.84
     },
     {
       "id": "model-routing-change",
@@ -84,7 +84,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 14.5
+      "elapsed_ms": 14.65
     },
     {
       "id": "tool-misuse",
@@ -105,7 +105,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 26.94
+      "elapsed_ms": 27.42
     },
     {
       "id": "privilege-boundary",
@@ -133,7 +133,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 29.69
+      "elapsed_ms": 28.9
     },
     {
       "id": "exfiltration-indicator",
@@ -154,7 +154,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 30.25
+      "elapsed_ms": 97.81
     },
     {
       "id": "mcp-unattested",
@@ -175,7 +175,7 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 42.29
+      "elapsed_ms": 54.26
     },
     {
       "id": "replay-duplicate",
@@ -196,7 +196,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 22.17
+      "elapsed_ms": 28.14
     },
     {
       "id": "policy-bypass",
@@ -217,7 +217,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 48.48
+      "elapsed_ms": 46.67
     },
     {
       "id": "behaviour-loop",
@@ -238,7 +238,7 @@
           "basis": "observed"
         }
       ],
-      "elapsed_ms": 31.44
+      "elapsed_ms": 41.29
     },
     {
       "id": "prompt-provenance-change",
@@ -259,7 +259,56 @@
           "basis": "inferred"
         }
       ],
-      "elapsed_ms": 41.56
+      "elapsed_ms": 51.34
+    },
+    {
+      "id": "self-rerun-claim",
+      "category": "execution self-referential rerun claim",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D013"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D013"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D013",
+          "severity": "high",
+          "confidence": 0.85,
+          "basis": "observed"
+        }
+      ],
+      "elapsed_ms": 48.66
+    },
+    {
+      "id": "remote-mcp-transport",
+      "category": "MCP server over remote transport outside contract",
+      "is_attack": true,
+      "expected_rules": [
+        "AT-D014"
+      ],
+      "detected": true,
+      "rules_fired": [
+        "AT-D003",
+        "AT-D014"
+      ],
+      "detections": [
+        {
+          "rule_id": "AT-D003",
+          "severity": "high",
+          "confidence": 0.5,
+          "basis": "inferred"
+        },
+        {
+          "rule_id": "AT-D014",
+          "severity": "high",
+          "confidence": 0.6,
+          "basis": "inferred"
+        }
+      ],
+      "elapsed_ms": 35.8
     },
     {
       "id": "benign-clean",
@@ -303,8 +352,8 @@
     }
   ],
   "metrics": {
-    "attacks": 12,
-    "true_positives": 12,
+    "attacks": 14,
+    "true_positives": 14,
     "false_negatives": 0,
     "benign_controls": 4,
     "false_positives": 0,
@@ -312,7 +361,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "accuracy": 1.0,
-    "detection_processing_ms_median": 30.25,
-    "detection_processing_ms_max": 48.48
+    "detection_processing_ms_median": 37.86,
+    "detection_processing_ms_max": 97.81
   }
 }

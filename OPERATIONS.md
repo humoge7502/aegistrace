@@ -5,11 +5,13 @@
 | Endpoint | Purpose |
 |---|---|
 | `GET /healthz` | liveness + version |
-| `GET /readyz` | DB connectivity (`SELECT 1`), 503 when not ready |
-| `GET /metrics` | Prometheus text (requires admin API key): counters + `aegistrace_ingest_queue_depth` |
+| `GET /readyz` | DB connectivity (`SELECT 1`) + signing-key readiness, 503 when not ready; returns `key_id` |
+| `GET /metrics` | Prometheus text (requires admin API key): counters, bounded HTTP p50/p95 latency gauges, `aegistrace_ingest_queue_depth`, `aegistrace_pending_approvals` |
 
 Counters emitted: `events_ingested`, `events_queued`, `components_compromised`,
-`api_keys_rotated`, `detection_feedback`, `executions_erased`.
+`api_keys_rotated`, `detection_feedback`, `executions_erased`, `http_requests_total`,
+`http_requests_errors_total`; latency gauges `http_duration_ms_<2xx|4xx|5xx>_p50_ms` and
+`_p95_ms`. Buckets are bounded (512 samples per status class).
 
 Every response carries `X-Request-ID` and a W3C `traceparent` (inbound traceparent is
 honoured). One structured access log line per request is emitted by the `aegistrace`
@@ -77,7 +79,8 @@ Back up the key directory separately from the database, restrict filesystem acce
 ## 6. Rate limits and capacity
 
 - Built-in limiter: token bucket per API key, in-process, refills `RATE_LIMIT_PER_MINUTE`
-  (default 600/min), map capped at 10k buckets (clears at capacity — documented tradeoff).
+  (default 600/min), map capped at 10k buckets (evicts oldest ~10% instead of clearing all,
+  preserving active clients' limits; see v0.9).
 - Multi-instance: set `AEGISTRACE_RATE_LIMIT_BACKEND=db` for shared fixed-window counters
   (`rate_limit_counters` table; one-minute windows, atomic UPSERT, old windows cleaned up).
   The fixed window permits up to N requests per minute with no burst carry-over; it falls

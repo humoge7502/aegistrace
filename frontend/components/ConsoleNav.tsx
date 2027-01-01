@@ -10,6 +10,7 @@ import { useTheme } from "@/components/theme";
 const NAV = [
   { href: "/app", label: "Overview", glyph: "◈" },
   { href: "/app/executions", label: "Executions", glyph: "≣" },
+  { href: "/app/graph", label: "Provenance", glyph: "⋈" },
   { href: "/app/components", label: "Components", glyph: "⬡" },
   { href: "/app/security", label: "Security Centre", glyph: "◉" },
   { href: "/app/investigations", label: "Investigations", glyph: "⌕" },

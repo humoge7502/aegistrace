@@ -1,7 +1,7 @@
-# AegisTrace — Threat Model (v0.2 summary)
+# AegisTrace — Threat Model (v0.9 summary)
 
 Full per-plane STRIDE analysis: `docs/security/threat-model.md`. This root document records
-the v0.2 additions and the current honest limitations. Classification: **[D]** designed /
+the current implementation state and honest limitations. Classification: **[D]** designed /
 mitigated, **[P]** partially mitigated, **[F]** future work, **[O]** out of scope.
 
 ## Assets
@@ -23,7 +23,8 @@ mitigated, **[P]** partially mitigated, **[F]** future work, **[O]** out of scop
 | Reuse bootstrap/admin key indefinitely | credential sprawl | **[D]** API-key rotation/revocation/expiry; last-admin-key guard; audit rows. |
 | Replay captured events | stolen agent key | **[P]** `event_id` idempotency + `execution.started` dedupe + repeated-fingerprint detection (AT-D010, ≥3 identical runs). Per-event nonces/session binding remain [F]. |
 | Withhold evidence to pass checks | instrumented app omits digests/prompt pins | **[D]** withheld-evidence deviations (pinned digest must be attested, expected prompts must be pinned, expected steps present). Runs with no steps are UNKNOWN. |
-| Flood ingestion / starve workers | DoS | **[P]** per-key token bucket (in-process), batch size caps, optional async queue with bounded depth (503 + Retry-After). Shared/distributed limiter is [F]. |
+| Flood ingestion / starve workers | DoS | **[D]** per-key token bucket with bounded LRU-ish eviction (in-process) or shared DB counters (`RATE_LIMIT_BACKEND=db`), batch size caps, optional async queue with bounded depth (503 + Retry-After), PostgreSQL pool sizing + statement_timeout. |
+| Evict all rate-limit buckets | DoS bypass | **[D]** fixed in v0.9: capacity eviction removes only the oldest ~10% of buckets instead of clearing the whole map. |
 | Cross-tenant access through new endpoints | key misuse / IDOR | **[D]** tenant-scoped lookups on detections, evidence bundles, investigations, impact, keys; covered by tests. |
 | Erase evidence to cover tracks | admin abuse | **[P]** erasure is admin-only, audited, recorded in `erasure_log`; chain verification reports authorised gaps. An admin can still legitimately erase (by design). |
 | Silent privilege change through policy edits | insider admin | **[D]** every policy edit creates an audited `policy_revisions` row; simulation endpoint for dry-runs. Four-eyes approval is [F]. |

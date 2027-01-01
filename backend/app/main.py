@@ -40,7 +40,7 @@ from backend.app.domain import models
 from backend.app.evidence import keys as key_service
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 
 @contextlib.asynccontextmanager
@@ -97,11 +97,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.rate_limit_per_minute = settings.rate_limit_per_minute
     app.state.login_limiter = RateLimiter(settings.login_rate_limit_per_minute)
     app.state.oidc_cache = {}
-    app.state.signing_key = load_or_create_key(settings.signing_key_path)
-    app.state.public_key_pem = public_key_pem(app.state.signing_key)
-    app.state.key_id = settings.key_id
     app.state.signer_cache = {}
     app.state.tenant_names = tenant_names
+
+    # Resolve the active signing key from the registry (handles startup and rotation).
+    # Load the configured/initial key once to guarantee filesystem existence, then bind
+    # the active registry key so rotated keys are honoured after restarts too.
+    _boot_key = load_or_create_key(settings.signing_key_path)
+    app.state.signing_key = _boot_key
+    app.state.public_key_pem = public_key_pem(_boot_key)
+    app.state.key_id = settings.key_id
+    with factory() as db:
+        try:
+            active_key, active_key_id = key_service.get_active_signer(
+                db, settings, app.state.signer_cache)
+            app.state.signing_key = active_key
+            app.state.public_key_pem = public_key_pem(active_key)
+            app.state.key_id = active_key_id
+        except Exception:  # pragma: no cover - fall back to configured boot key
+            logger.exception("could not resolve active signing key from registry; using configured key")
 
     worker = None
     if settings.ingest_async and settings.ingest_worker_enabled:
@@ -144,6 +158,10 @@ def create_app() -> FastAPI:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = "default-src 'none'"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
         return response
 
     @app.middleware("http")
@@ -162,8 +180,20 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
             status_code = response.status_code
+        except Exception:
+            status_code = 500
+            try:
+                app.state.metrics.bump("http_requests_errors_total", 1)
+            except Exception:
+                pass
+            raise
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
+            try:
+                app.state.metrics.bump("http_requests_total", 1)
+                app.state.metrics.observe_duration(status_code, duration_ms)
+            except Exception:
+                pass
             if getattr(settings, "log_requests", True) and request.url.path not in ("/healthz", "/readyz"):
                 logger.info("http_request", extra={"extra_fields": {
                     "method": request.method, "path": request.url.path,
@@ -196,9 +226,25 @@ def create_app() -> FastAPI:
         try:
             with app.state.session_factory() as db:
                 db.execute(text("SELECT 1"))
-            return JSONResponse({"status": "ready", "version": VERSION})
         except Exception:  # pragma: no cover - never leak internals to anonymous callers
-            return JSONResponse({"status": "not-ready"}, status_code=503)
+            return JSONResponse({"status": "not-ready", "reason": "database"}, status_code=503)
+        # verify that a signing key object is loaded in memory (or from the configured file)
+        missing = []
+        if getattr(app.state, "signing_key", None) is None:
+            missing.append("signing_key")
+        if getattr(app.state, "signer_cache", None) is None:
+            missing.append("signer_cache")
+        if missing:
+            return JSONResponse(
+                {"status": "not-ready", "reason": "signing", "missing": missing},
+                status_code=503,
+            )
+        return JSONResponse({
+            "status": "ready",
+            "version": VERSION,
+            "key_id": getattr(app.state, "key_id", None),
+            "database": "ok",
+        })
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics(request: Request) -> PlainTextResponse:
@@ -206,21 +252,32 @@ def create_app() -> FastAPI:
         if not api_key:
             return PlainTextResponse("unauthorized", status_code=401)
         with app.state.session_factory() as db:
-            from sqlalchemy import select as _select
+            from sqlalchemy import func as _func, select as _select
             row = db.execute(
                 _select(models.ApiKey).where(models.ApiKey.key_hash == hash_api_key(api_key))
             ).scalar_one_or_none()
         if row is None or row.role != models.Role.ADMIN:
             return PlainTextResponse("forbidden", status_code=403)
-        extra = ""
+        extra_lines = []
         try:
             with app.state.session_factory() as db:
                 from backend.app.collect import queue as _queue
                 depth = _queue.queue_depth(db)
-            extra = (f"# TYPE aegistrace_ingest_queue_depth gauge\n"
-                     f"aegistrace_ingest_queue_depth {depth}\n")
+                pending_approvals = int(db.execute(
+                    _select(_func.count()).select_from(models.PendingAction).where(
+                        models.PendingAction.tenant_id == row.tenant_id,
+                        models.PendingAction.status == models.ApprovalStatus.PENDING,
+                    )
+                ).scalar_one() or 0)
+            extra_lines = [
+                "# TYPE aegistrace_ingest_queue_depth gauge",
+                f"aegistrace_ingest_queue_depth {depth}",
+                "# TYPE aegistrace_pending_approvals gauge",
+                f"aegistrace_pending_approvals {pending_approvals}",
+            ]
         except Exception:  # pragma: no cover
             pass
+        extra = ("\n".join(extra_lines) + "\n") if extra_lines else ""
         return PlainTextResponse(app.state.metrics.render() + extra)
 
     return app
