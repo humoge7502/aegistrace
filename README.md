@@ -14,6 +14,15 @@ issues Ed25519-signed, independently verifiable evidence.
 
 ---
 
+## What's in v0.10 (added on top of v0.9.3)
+
+| Area | Capability |
+|---|---|
+| **OpenTelemetry export** | Opt-in OTLP/HTTP JSON exporter (zero new deps): HTTP server spans (`/v1/traces`) + metrics (`/v1/metrics`: HTTP counters + p50/p95 gauges); no-op when `AEGISTRACE_OTEL_ENDPOINT` unset; bounded buffer, background flush, `OPERATIONS.md` §8 |
+| **PostgreSQL PITR drill** | `scripts/pg_pitr_drill.py`: WAL archiving + `pg_basebackup` + restore-to-time + promote on PG 16, verifies chains + pre-target counts; manifest `ok: true` (agent run + independent integrator re-run); procedure in `DISASTER_RECOVERY.md` |
+| **Co-located PG benchmark** | `benchmarks/pg_colocated_bench.py`: API + PG 16 + load client on one Docker network; default vs tuned pool both 0 errors, chains valid, 83.0 vs 86.3 ev/s (pool tuning within noise — documented honestly) |
+| **Orchestration** | Team pass with agent Kanban: `.ecc/agent-kanban.json` + `.ecc/AGENT_KANBAN.md` control pane, card contracts + result handoffs in `.ecc/handoffs/` |
+
 ## What's in v0.9.1 (added on top of v0.9)
 
 | Area | Capability |
@@ -148,25 +157,31 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Operators: `DEPLOYMENT.md` · `OPERATIONS.md` · `DATA_RETENTION.md` · `PRIVACY.md` · `INCIDENT_RESPONSE.md` · `DISASTER_RECOVERY.md`
 - Evidence & benchmarks: `BENCHMARK_METHODOLOGY.md` · `ATTACKBENCH.md` · `docs/benchmarks/`
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
-- Status: `docs/reports/V0.9-REPORT.md` · `docs/reports/V0.8-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
+- Status: `docs/reports/V0.10-REPORT.md` · `docs/reports/V0.9-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.9.0)
+## Honest status (v0.10.0)
 
-**Verified in this repository:** 161 backend tests passing on SQLite (151 v0.8 baseline + 10
-v0.9 hardening tests), AttackBench 14/14 + 3 benign controls, DetectionBench 14/14 + 4
-benign controls (rules v1.1.0), migration upgrade from v0.1 with zero drift, ruff and bandit
-(medium+) clean, secret scan clean, SBOM 0.9.0 (47 components), offline bundle/DSSE
-verification via CLI, Python SDK + TypeScript SDK tests (20/20: 19 unit + 1 live skipped),
-frontend lint clean and production build succeeds including `/app/graph`, and the
-reproducible killer demo runs end-to-end. Full v0.9 specifics: `docs/reports/V0.9-REPORT.md`;
-v0.8: `docs/reports/V0.8-REPORT.md`.
+**Verified in this repository:** **199 backend tests passing on SQLite** (187 v0.9.3 + 12
+OpenTelemetry tests) and on **PostgreSQL 16** (full suite, local Docker; 1 SQLite-only
+backup test skipped), TOTP at-rest encryption + SDK integration tests (v0.9.3), AttackBench
+14/14 + 3 benign controls, DetectionBench 14/14 + 4 benign controls, migration upgrade from
+v0.1 with zero drift, ruff / bandit (medium+) / secret scan clean, SBOM 0.10.0, offline
+bundle/DSSE verification via CLI, Python SDK + TypeScript SDK tests (20/20: 19 unit + 1 live
+skipped), frontend lint + production build, Playwright E2E against the live stack (34/34,
+v0.9.1/v0.9.3), **PostgreSQL PITR drill** (`scripts/pg_pitr_drill.py`, manifest ok=true;
+agent run + independent re-run) and **co-located PostgreSQL probe** (2,400 events, 0 errors,
+chains valid for two pool configs — 83–86 ev/s, a consistency signal, not a capacity
+benchmark). Full v0.10 specifics: `docs/reports/V0.10-REPORT.md`; v0.9.3:
+`docs/reports/V0.9-REPORT.md`; v0.8: `docs/reports/V0.8-REPORT.md`.
 
-**Not verified / not present (unchanged from v0.8 unless noted):** OIDC against a real IdP
-(local stub only), live provider API calls (stub-verified only), Docker compose full-stack
-run (no Docker daemon in build env), tuned PostgreSQL performance, PITR/WAL archiving,
-independent penetration test or certification, host-level TEE attestation, remote CI
-execution (workflows written; gates pass locally), production deployment.
-See `docs/reports/V0.8-REPORT.md` §4 for the complete open list.
+**Not verified / not present:** OIDC against a real IdP (local stub only), live provider API
+calls (stub-verified only), tuned capacity-grade PostgreSQL benchmark (co-located probe is
+same-VM Docker Desktop, single uvicorn worker), production PITR on durable/off-host WAL
+archive or managed PG (local single-node drill only), WebAuthn/passkeys, SAML/SCIM, pluggable
+KMS/HSM/Sigstore signer, independent penetration test or certification, host-level TEE
+attestation, production deployment. CI workflows for these gates are written; this pass was
+committed locally — push/CI run is pending.
+See `docs/reports/V0.10-REPORT.md` §5 for the complete open list.
 
 ## License
 

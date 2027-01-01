@@ -41,7 +41,7 @@ from backend.app.evidence import keys as key_service
 from backend.app.observability.otel import OTelExporter
 
 logger = logging.getLogger("aegistrace")
-VERSION = "0.9.3"
+VERSION = "0.10.0"
 
 
 @contextlib.asynccontextmanager

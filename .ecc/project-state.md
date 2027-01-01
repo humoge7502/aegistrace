@@ -1,6 +1,6 @@
 # AegisTrace — Project Factory State
 
-_Updated: 2027-01-01 (v0.9.3, swarm session) · Coordinator: primary/architect_
+_Updated: 2027-01-01 (v0.10.0, team-orchestration pass 1) · Coordinator: primary/architect_
 
 ## Stage Ledger
 
@@ -29,3 +29,16 @@ _Updated: 2027-01-01 (v0.9.3, swarm session) · Coordinator: primary/architect_
 - Live AI provider calls (no credentials), real IdP OIDC, independent penetration test / SOC2 / ISO certification, TEE/KMS/Sigstore, PITR/WAL, customer conversations — documented as unverified in `docs/reports/V0.9-REPORT.md` and `docs/security/V0.9-SECURITY-REVIEW.md`.
 
 
+
+
+## Team-orchestration pass 1 (2027-01-01, v0.10.0)
+
+| Card | Owner | State | Evidence |
+|---|---|---|---|
+| 004 OpenTelemetry OTLP export | otel-work (subagent) | merged | `backend/app/observability/otel.py`, `tests/test_otel.py` (12), `OPERATIONS.md` §8, handoff `card-004-result.md` |
+| 006 PostgreSQL PITR / WAL-archive drill | pg-pitr-work (subagent) | merged | `scripts/pg_pitr_drill.py`, manifests `docs/reports/pg-pitr-drill/*.json` (agent run + integrator re-run, both ok=true), `DISASTER_RECOVERY.md` |
+| 009 Co-located PG benchmark + pool sizing | pg-perf-work (subagent) | merged | `benchmarks/pg_colocated_bench.py`, `docs/benchmarks/pg-colocated-2027-01-01.json` (83.0 vs 86.3 ev/s, 0 errors, chains valid), `BENCHMARK_METHODOLOGY.md` §5c |
+
+- Integrator gates: SQLite 199 tests; PostgreSQL 16 full suite (198 passed + 1 SQLite-only skip); ruff/bandit/secret scan/migration zero drift; AttackBench/DetectionBench; TS SDK 19 unit; frontend lint+build; independent PITR re-run.
+- Release: version 0.10.0, CHANGELOG/README/ROADMAP/architecture, SBOM 0.10.0, signed release manifest.
+- Pending: push to origin/main, remote CI, tag + GitHub release (founder approval). Backlog next: 002 WebAuthn, 003 SAML/SCIM, 005 pluggable signer. Blocked: 007 live provider keys, 008 external audit.

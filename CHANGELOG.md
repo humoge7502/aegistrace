@@ -2,6 +2,81 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.10.0] — 2027-01-01
+
+Team-orchestration pass (`v0.10-pass-1`, branch `team/v0.10-orchestration`, three parallel
+subagents with disjoint file ownership; single integrator merge). Board: `.ecc/agent-kanban.json`,
+`docs/reports/V0.10-REPORT.md`, self-review `docs/agent-state/V0.10-REVIEW.md`.
+
+### Added — OpenTelemetry OTLP/HTTP JSON export (card 004)
+- **Opt-in OTLP/HTTP JSON exporter** (`backend/app/observability/otel.py`, zero new
+  dependencies, built on `httpx`): complete no-op when `AEGISTRACE_OTEL_ENDPOINT` is unset
+  (no task, no network, `app.state.otel_exporter` stays `None`).
+- Metrics → `POST {endpoint}/v1/metrics`: `aegistrace_http_requests_total`,
+  `aegistrace_http_requests_errors_total` (monotonic sums, always present), any other
+  in-process counter, and `aegistrace_http_duration_ms_<2xx|4xx|5xx>_p50_ms` / `_p95_ms`
+  gauges from a new thread-safe `Metrics.snapshot()` accessor (`core/metrics.py`).
+- Traces → `POST {endpoint}/v1/traces`: one server span per HTTP request (`HTTP <METHOD>`,
+  kind 2, `traceId`/`spanId` = the request's W3C trace context, `http.request.method`,
+  `http.route`/`url.path`, `http.response.status_code`, status OK/ERROR; `/healthz`,
+  `/readyz`, `/metrics` skipped; inbound `traceparent` becomes `parentSpanId`).
+- Bounded span buffer (`AEGISTRACE_OTEL_MAX_BUFFER`, oldest dropped), background asyncio
+  flush task started in lifespan + final flush on shutdown, interval clamped 0.05–3600 s
+  (`AEGISTRACE_OTEL_EXPORT_INTERVAL_SECONDS`), extra headers via
+  `AEGISTRACE_OTEL_HEADERS` (JSON), `AEGISTRACE_OTEL_SERVICE_NAME`, 3 s timeout, collector
+  errors swallowed at debug (never affect request handling).
+- Config fields (`otel_endpoint`, `otel_service_name`, `otel_export_interval_seconds`,
+  `otel_headers`, `otel_max_buffer`) pre-added by the integrator in `core/config.py`.
+- 12 tests (`backend/tests/test_otel.py`: builders/snapshot/clamp/buffer/no-op/lifespan/
+  stub-collector e2e/500 tolerance); `OPERATIONS.md` §8 documents env vars, exported names
+  and limitations (OTLP/HTTP JSON only — not gRPC, not the OTel SDK; best-effort delivery).
+
+### Added — PostgreSQL PITR / WAL-archive restore drill (card 006)
+- **`scripts/pg_pitr_drill.py`** (repeatable, `--help`): throwaway `aegis-pitr-<hex>`
+  PostgreSQL 16 container with `wal_level=replica`, `archive_mode=on`,
+  `archive_command='test ! -f /archive/%f && cp %p /archive/%f'`; `alembic upgrade head`;
+  phase-1 hash-chained seed via `append_raw_event`/`append_audit` (2 executions, 8 raw
+  events, 3 audit rows); `pg_switch_wal`; `pg_basebackup`; target time `T`; phase-2 seed
+  after `T` (12 raw events total); stop primary; restore into a second data dir with
+  `recovery.signal` + `restore_command` + `recovery_target_time=T` +
+  `recovery_target_action=promote` on port 55441; verify with `verify_all_chains` +
+  counts (phase-1 state restored, phase-2 rows absent); manifest
+  `aegistrace-pg-pitr-drill-v1`; cleanup unless `--keep-container`.
+- **Recorded runs** (manifest `ok: true`, 12/12 assertions): agent run
+  `docs/reports/pg-pitr-drill/aegistrace-pg-pitr-20270101T142746Z.json` (45.9 s: 8 raw/3
+  audit restored vs 12/5 before restore, `chains_valid: true`, 3 WAL segments archived,
+  promoted on timeline 2) and an **independent integrator re-run**
+  `…20270101T144652Z.json` (same assertions, ok=true).
+- Evidence-backed deviation: the base backup is taken **before** `T`/phase-2 — a scratch
+  variant with the backup after phase-2 failed on PG 16.16 with `FATAL: recovery ended
+  before configured recovery target was reached`; documented in the script docstring,
+  manifest and `DISASTER_RECOVERY.md`.
+- `DISASTER_RECOVERY.md`: production WAL-archiving requirements (`archive_timeout`,
+  `pg_stat_archiver` monitoring, durable off-host archive), 10-step restore-to-time
+  procedure, drill usage/exit codes, recorded result table, caveats (single-node local
+  Docker drill; managed-PG PITR/streaming standbys/cross-region failover not covered).
+
+### Added — co-located PostgreSQL benchmark + pool-sizing validation (card 009)
+- **`benchmarks/pg_colocated_bench.py`**: builds/reuses an API image
+  (`aegis-bench-api:v0.9.3` from `deploy/Dockerfile.backend`), runs PostgreSQL 16 + API +
+  load client on one Docker network, fresh DB per run (drop/create + Alembic), drives
+  `benchmarks/load_test.py` (8 workers × 15 batches × 20 events = 2,400 events), collects
+  results, cleans up its own `aegis-bench-*` containers/network.
+- **Results** (`docs/benchmarks/pg-colocated-2027-01-01.json`): default pool 10/20 →
+  83.0 ev/s, p50/p95/p99 1.62/2.45/7.22 s; tuned pool 16/32 → 86.3 ev/s, p50/p95/p99
+  1.67/2.45/5.41 s; **0 errors, raw + audit chains valid (2,400 rows) on both**.
+- Honest reading (`BENCHMARK_METHODOLOGY.md` §5c): co-location did **not** materially
+  change throughput vs the v0.8 round-trip-bound run (88 ev/s); pool tuning is within noise
+  because chain appends serialise per tenant and uvicorn runs a single worker; same Docker
+  Desktop VM, not bare metal — a concurrency-correctness / regression signal, not a capacity
+  benchmark.
+
+### Verification at 0.10.0
+- SQLite: **199 backend tests pass** (187 v0.9.3 + 12 OTel); PostgreSQL 16: full suite run
+  in this pass (see `docs/reports/V0.10-REPORT.md`); ruff / bandit `-ll` / secret scan /
+  migration gate zero drift; AttackBench + DetectionBench; TS SDK 19 unit (1 live skip);
+  frontend lint + build; PITR drill independent re-run ok; signed 0.10.0 release manifest.
+
 ## [0.9.3] — 2027-01-01
 
 ### Added — TOTP secret at-rest encryption

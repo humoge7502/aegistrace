@@ -1,6 +1,6 @@
-# Current Architecture — AegisTrace v0.9.3
+# Current Architecture — AegisTrace v0.10.0
 
-_Status: reflects the shipped code at v0.9.3 (`backend/app/main.py: VERSION = "0.9.2"`). This
+_Status: reflects the shipped code at v0.10.0 (`backend/app/main.py: VERSION = "0.10.0"`). This
 supersedes the older `ARCHITECTURE.md` (v0.9.0) for day-to-day engineering reference; ADRs live
 in `docs/decisions/` and design notes in `docs/architecture/`._
 

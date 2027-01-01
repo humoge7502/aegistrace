@@ -1,6 +1,6 @@
 # AegisTrace Roadmap
 
-> **Current version: v0.9.3.** This roadmap is a statement of intent and known limits, not a
+> **Current version: v0.10.0.** This roadmap is a statement of intent and known limits, not a
 > commitment or a claim that unlisted work exists. Status is marked honestly: items under
 > *Near-term* and *Medium-term* are **planned / not implemented** unless explicitly noted.
 
@@ -16,21 +16,24 @@ Implemented, tested in this repository, and honest about what "tested" means:
 | **Ingestion & trust engine** (`backend/app`) | Expected-vs-observed baseline comparison (sequence, allow-lists, component digests, prompt hashes), causal provenance graph with forward/reverse traversal, versioned detection rules (14 rules incl. AT-D013 self-referential rerun, AT-D014 remote MCP transport), compromise propagation / blast-radius impact analysis, two-person approvals for high-risk actions |
 | **Evidence & verifiability** | Per-tenant hash chains for raw events and audit log, Ed25519-signed in-toto certificates (DSSE), signed evidence bundles, exportable public-key offline verifier (`aegistrace-verify` CLI + SDK `verify.py`), signed chain-head checkpoints + `scripts/anchor_checkpoints.py capture|verify`, key rotation/revocation |
 | **Identity & access** | Console users + sessions (hashed passwords, per-account lockout, login rate limiting), OIDC SSO (auth code + PKCE), RFC 6238 TOTP MFA with replay prevention, admin approval-guarded reset, and **AES-256-GCM at-rest encryption of TOTP secrets** (`enc:v1:`, legacy plaintext migrated on activate; `AEGISTRACE_TOTP_ENCRYPTION_KEY` or dev fallback key file). |
-| **Storage & deployment** | SQLite (default, WAL) and PostgreSQL 16 (`psycopg` v3, advisory-lock serialised chain appends, `alembic upgrade head` validated from base). Docker Compose stack (`postgres`, `backend`, `worker`, `frontend`) with healthchecks. Async ingestion queue/worker. **PG benchmark is a correctness/load probe (round-trip-bound ~88 ev/s single-client, ~325 ev/s async 8-worker Docker Compose probe), not a tuned capacity benchmark.** |
-| **Restore drills** | SQLite restore drill test (backup → erase → verify chains → restore). One-off PostgreSQL dump/restore drill script (`scripts/pg_restore_drill.py`) with recorded manifest (`docs/reports/pg-drill/`). **No scheduled PITR / WAL-archive drill yet.** |
-| **Observability** | `/healthz`, `/readyz` (DB + signing key), `/metrics` (HTTP counters, bounded p50/p95, queue depth, pending approvals), structured JSON access logs with request_id, rate limiting (in-process memory or DB-backed shared counters), security headers (CSP, Permissions-Policy, HSTS) |
+| **Storage & deployment** | SQLite (default, WAL) and PostgreSQL 16 (`psycopg` v3, advisory-lock serialised chain appends, `alembic upgrade head` validated from base). Docker Compose stack (`postgres`, `backend`, `worker`, `frontend`) with healthchecks. Async ingestion queue/worker. **PG benchmarks are correctness/load probes**: round-trip-bound ~88 ev/s (v0.8), async 8-worker Compose probe ~325 ev/s (v0.9.1), co-located Docker-network probe 83–86 ev/s for default vs tuned pool (v0.10; pool tuning within noise, single uvicorn worker, same Docker Desktop VM) — **not a tuned capacity benchmark.** |
+| **Restore drills** | SQLite restore drill test (backup → erase → verify chains → restore). PostgreSQL logical dump/restore drill (`scripts/pg_restore_drill.py`, manifest in `docs/reports/pg-drill/`) and **PostgreSQL PITR drill** (`scripts/pg_pitr_drill.py`: WAL archiving → base backup → restore-to-time → promote on PG 16, chains + counts verified; manifests in `docs/reports/pg-pitr-drill/`, procedure in `DISASTER_RECOVERY.md`). Production durable/off-host WAL archiving and managed-PG PITR remain operator-owned. |
+| **Observability** | `/healthz`, `/readyz` (DB + signing key), `/metrics` (HTTP counters, bounded p50/p95, queue depth, pending approvals), structured JSON access logs with request_id, rate limiting (in-process memory or DB-backed shared counters), security headers (CSP, Permissions-Policy, HSTS), and **opt-in OpenTelemetry OTLP/HTTP JSON export** (HTTP server spans + metrics; zero-dependency exporter, no-op when `AEGISTRACE_OTEL_ENDPOINT` unset; `OPERATIONS.md` §8) |
 | **Console & reporting** | Next.js console (Overview, Executions + Provenance Explorer `/app/graph`, Components, Security Centre, Investigations + optional AI summary, Policy Centre, Evidence Centre, Certificates, Incidents, AttackBench, Administration), on-demand JSON/markdown compliance reports, CycloneDX 1.5 ML-BOM export |
 | **Verification & CI** | Backend pytest suite (SQLite + PostgreSQL CI job), Playwright browser E2E against live Docker Compose stack, `sdk-ts` Node tests, ruff + bandit + semgrep + gitleaks + pip-audit + Trivy (HIGH/CRITICAL gated) |
 
-## Near-term — v0.10 (planned, not implemented)
+## Shipped in v0.10 (team-orchestration pass, 2027-01-01)
+
+- **OpenTelemetry export** ✅ — opt-in OTLP/HTTP JSON exporter (HTTP server spans + metrics), zero new dependencies; `OPERATIONS.md` §8. Not covered: gRPC/protobuf, OTel SDK interop, DB/client spans, sampling.
+- **PostgreSQL PITR drill** ✅ — `scripts/pg_pitr_drill.py` (WAL archive → base backup → restore to time → promote; chains + counts verified; manifests in `docs/reports/pg-pitr-drill/`; `DISASTER_RECOVERY.md`). Production off-host archive / managed-PG PITR remain operator-owned.
+- **Co-located PostgreSQL benchmark + pool sizing** ✅ (bounded) — `benchmarks/pg_colocated_bench.py`; 2,400 events, 0 errors, chains valid, default vs tuned pool (83.0 vs 86.3 ev/s — within noise); documented in `BENCHMARK_METHODOLOGY.md` §5c. A capacity-grade bare-metal benchmark is still open.
+
+## Near-term — next (planned, not implemented)
 
 - **WebAuthn / passkeys** — passwordless and phishing-resistant second factor in addition to TOTP.
 - **SAML 2.0 and SCIM 2.0** — enterprise IdP SSO beyond OIDC and automated user lifecycle provisioning/deprovisioning.
-- **PITR / WAL-archive drill** — logical dump/restore validated; point-in-time recovery remains operator-owned.
-- **OpenTelemetry export** — OTLP traces and metrics for backend ingestion/worker/API plus optional SDK span export.
 - **Pluggable signer with KMS / HSM / Sigstore** — move signing keys out of process via a `Signer` interface (AWS KMS, GCP KMS, PKCS#11 HSM) and Sigstore keyless signing (OIDC-backed ephemeral certs + transparency log).
-- **PITR drill** — PostgreSQL point-in-time-recovery rehearsal (WAL archiving + base backup restore to a timestamp) with chain-integrity verification and a recorded manifest.
-- **Tuned PostgreSQL benchmark** — capacity benchmark with connection pooling/pipelining tuning, realistic event mix, and published p50/p95/p99 throughput (separating a correctness load probe from a capacity benchmark).
+- **Capacity-grade PostgreSQL benchmark** — bare-metal/co-located Linux, multi-worker uvicorn, realistic event mix, published p50/p95/p99 separating load probe from capacity claim.
 
 ## Medium-term (planned, not implemented)
 

@@ -105,6 +105,17 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 | AT-172 | PG restore drill script + local drill | Platform | AT-170 | done | scripts/pg_restore_drill.py, docs/reports/pg-drill/ manifest (ok: true) |
 | AT-173 | Engine PG config (URL normalisation, pool_pre_ping) + CI postgres job + docs | Platform/CI | AT-170 | done | core/db.py, .github/workflows/ci.yml, DEPLOYMENT/DISASTER_RECOVERY/OPERATIONS |
 
+## v0.10.0 — team-orchestration pass 1: OTel, PG PITR drill, co-located PG probe (2027-01-01)
+
+> Live board: `.ecc/agent-kanban.json` + `.ecc/AGENT_KANBAN.md`; card contracts/results in `.ecc/handoffs/`.
+
+| ID | Task | Owner | Depends | Status | Evidence |
+|---|---|---|---|---|---|
+| AT-180 | OpenTelemetry OTLP/HTTP JSON export (metrics + HTTP spans, opt-in, zero deps) | otel-work (subagent) | — | merged | backend/app/observability/otel.py, tests/test_otel.py (12), OPERATIONS.md §8, handoff card-004-result.md |
+| AT-181 | PostgreSQL PITR / WAL-archive restore drill script + procedure | pg-pitr-work (subagent) | — | merged | scripts/pg_pitr_drill.py, docs/reports/pg-pitr-drill/*.json (ok=true ×2), DISASTER_RECOVERY.md |
+| AT-182 | Co-located PostgreSQL benchmark + pool sizing validation | pg-perf-work (subagent) | — | merged | benchmarks/pg_colocated_bench.py, docs/benchmarks/pg-colocated-2027-01-01.json, BENCHMARK_METHODOLOGY.md §5c |
+| AT-183 | Integrator: gates, version 0.10.0, release manifest, board/control pane update, rebase on main | coordinator | AT-180/181/182 | done | docs/reports/V0.10-REPORT.md, docs/agent-state/V0.10-REVIEW.md, .ecc/AGENT_KANBAN.md |
+
 ## Open questions / blockers
 
 - Q-1 Docker daemon not running locally → compose run-verification pending (not blocking P0).
@@ -122,3 +133,4 @@ IDs: AT-###. Status: todo | doing | done | blocked. Evidence is required for `do
 - Q-15 (v0.6) PostgreSQL concurrency not load-tested; checkpoint storage/scheduling operator-owned; reset-MFA button not browser-E2E'd.
 - Q-16 (v0.7) TS provider examples are patterns only; no npm publish; index.d.ts not tsc-checked in CI; no TS auto-flush timer; Python SDK spool+requeue duplicate quirk remains.
 - Q-17 (v0.8) PG load is round-trip bound and untuned; PITR not drilled; Docker Compose full-stack and remote postgres CI job not executed.
+- Q-18 (v0.10) OTel is OTLP/HTTP JSON only (no gRPC/SDK/sampling/retry); PITR drill is single-node local Docker (production archive operator-owned; base backup must predate target); co-located PG probe not capacity-grade; Playwright E2E not re-run locally this pass; push/CI/tag/release pending approval.

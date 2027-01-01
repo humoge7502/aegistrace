@@ -1,23 +1,28 @@
 # AegisTrace — Project State
 
-_Updated: 2027-01-01 (v0.9.1). Every agent must read this file before modifying code, and update
+_Updated: 2027-01-01 (v0.10.0). Every agent must read this file before modifying code, and update
 it after completing a meaningful task._
 
 ## Current phase
 
-**v0.9.1 — full Docker Compose + PostgreSQL 16 validation, PostgreSQL chain-append deadlock fix
-(advisory lock), container hardening (`.dockerignore`, postgres extra, standalone HOSTNAME, npm
-removal, Alpine upgrade), frontend dependency upgrades + UTC hydration fix, scanner clean
-(semgrep/gitleaks/pip-audit/trivy) — COMPLETE (verified locally).**
-Report: `docs/reports/V0.9-REPORT.md` (incl. §6 addendum). Previous: `docs/reports/V0.9-REPORT.md`
-v0.9.0, `docs/reports/V0.8-REPORT.md`. Inventory: `IMPLEMENTATION-INVENTORY.md`.
+**v0.10.0 — team-orchestration pass 1: OpenTelemetry OTLP/HTTP export, PostgreSQL PITR/WAL-archive
+drill, co-located PostgreSQL benchmark + pool-sizing validation — COMPLETE (verified locally;
+push/CI pending approval).**
+Report: `docs/reports/V0.10-REPORT.md`; self-review: `docs/agent-state/V0.10-REVIEW.md`; board:
+`.ecc/agent-kanban.json` + `.ecc/AGENT_KANBAN.md`; card handoffs: `.ecc/handoffs/card-00{4,6,9}-result.md`.
+Previous: `docs/reports/V0.9-REPORT.md`, `docs/reports/V0.8-REPORT.md`. Inventory:
+`IMPLEMENTATION-INVENTORY.md`.
 
-Gates green on the build machine (2027-01-01): SQLite **162 backend tests** (87% coverage);
-TS SDK 20/20 (19 unit + 1 skipped); migration gate zero drift; ruff, bandit -ll, secret scan,
-semgrep (0 findings), gitleaks (clean), pip-audit (clean), Trivy HIGH/CRITICAL images clean;
-AttackBench 14/14 + 3 benign; DetectionBench 14/14 + 4 benign; frontend lint clean + build;
-Docker Compose full stack healthy + Playwright E2E 34/34 against live stack; PG async load
-probe 2,400 events / 0 errors / chains valid (325 ev/s); DSSE offline verification.
+Gates green on the build machine (2027-01-01): SQLite **199 backend tests** (187 v0.9.3 + 12
+OpenTelemetry); PostgreSQL 16 full suite **198 passed + 1 skipped** (SQLite-only backup drill);
+migration gate zero drift; ruff, bandit -ll, secret scan clean; AttackBench 14/14 + 3 benign;
+DetectionBench 14/14 + 4 benign; TS SDK 19 unit (+1 live skipped); frontend lint 0 errors +
+build; PITR drill manifests `ok: true` (agent run + independent integrator re-run, chains valid,
+phase-2 rows absent after restore); co-located PG probe 2,400 events × 2 pool configs: 0 errors,
+chains valid (83.0 vs 86.3 ev/s — pool tuning within noise, not a capacity benchmark);
+SBOM 0.10.0; signed 0.10.0 release manifest verified offline. Note: another session's console
+design pass (`c1c9a2c` on main) was already in main; the team branch was rebased onto it before
+ff-merge (duplicate commit dropped).
 
 ## Architecture snapshot (v0.3)
 
@@ -88,6 +93,7 @@ approval payload-hash binding, tenant plan semantics.
 - OPEN Q-15 (v0.6): concurrent-ingest chain fix verified under load on SQLite only (PostgreSQL row-lock path reasoned, not load-tested); checkpoint anchors must be stored/scheduled by the operator (no built-in WORM shipping); reset-MFA console button not browser-E2E'd; chain appends serialise per tenant (latency tail under concurrency).
 - OPEN Q-16 (v0.7): TS SDK provider examples are patterns (not run against provider SDKs); no npm publish; index.d.ts is hand-written and not tsc-checked in CI; no timer auto-flush in TS SDK; Python SDK still spools+requeues duplicates on exhausted retries (masked by event_id idempotency).
 - OPEN Q-17 (v0.8): PostgreSQL load numbers are round-trip bound (Windows host → Docker Desktop port-forward) and not tuned (default pool 5+10, no batching); PITR/WAL archiving not drilled (logical pg_dump restore only); Docker Compose full-stack not in CI; postgres CI job not yet executed remotely.
+- OPEN Q-18 (v0.10): OTel exporter is OTLP/HTTP JSON only (not gRPC, not the OTel SDK; best-effort, no sampling, no retry queue, per-instance metrics); PITR drill is single-node local Docker (production durable/off-host WAL archive + managed-PG PITR remain operator-owned; base backup must predate target); co-located PG benchmark (same Docker Desktop VM, single uvicorn worker, pool tuning within noise) is not capacity-grade; Playwright E2E not re-run locally in this pass; local main not yet pushed — remote CI/tag/release pending founder approval.
 
 ## Deferred work
 
@@ -109,3 +115,5 @@ approval payload-hash binding, tenant plan semantics.
    with every change; never mark something verified without a command + result.
 4. After committing, refresh the release manifest: `python scripts/sign_release.py --version <v>`
    then verify with `aegistrace-verify dsse docs/releases/release-manifest.dsse.json --public-key docs/releases/release-public-key.pem`.
+
+- v0.10 remaining: capacity-grade PG benchmark (bare-metal Linux, multi-worker, realistic mix); production PITR (durable WAL archive, managed PG); OTel gRPC/SDK interop/sampling; WebAuthn (card 002), SAML/SCIM (card 003), pluggable KMS/HSM/Sigstore signer (card 005); live provider smoke tests (card 007, blocked on credentials); independent pen test/compliance (card 008); Playwright E2E local re-run; push + remote CI + GitHub release approval.

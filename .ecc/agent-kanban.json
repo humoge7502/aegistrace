@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
-  "version": "0.9.3",
-  "updated_at": "2027-01-01T18:40:00+05:30",
+  "version": "0.10.0",
+  "updated_at": "2027-01-01T20:35:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -75,8 +75,8 @@
       "id": "aegistrace-card-004",
       "title": "OpenTelemetry OTLP export (traces + metrics)",
       "owner": "otel-work (subagent)",
-      "state": "running",
-      "branch": "team/v0.10-orchestration",
+      "state": "merged",
+      "branch": "main",
       "worktree": ".",
       "acceptance": [
         "Optional OTLP/HTTP JSON exporter configured via env (AEGISTRACE_OTEL_ENDPOINT); complete no-op (no task, no network) when unset",
@@ -86,7 +86,12 @@
         "OPERATIONS.md section documents env vars, exported signals, limitations"
       ],
       "merge_gate": "pytest backend/tests/test_otel.py + pytest backend/tests (SQLite) + ruff/bandit + integrator wiring review",
-      "evidence": [],
+      "evidence": [
+        "backend/app/observability/otel.py (+__init__.py), core/metrics.py snapshot(), main.py lifespan/middleware wiring",
+        "backend/tests/test_otel.py \u2014 12 tests (SQLite suite 199 passed; PG suite includes them)",
+        "OPERATIONS.md \u00a78 OpenTelemetry export",
+        ".ecc/handoffs/card-004-result.md"
+      ],
       "handoff": ".ecc/handoffs/card-004-result.md",
       "size": "M",
       "scope": [
@@ -120,8 +125,8 @@
       "id": "aegistrace-card-006",
       "title": "PostgreSQL PITR / WAL-archive restore drill",
       "owner": "pg-pitr-work (subagent)",
-      "state": "running",
-      "branch": "team/v0.10-orchestration",
+      "state": "merged",
+      "branch": "main",
       "worktree": ".",
       "acceptance": [
         "WAL archiving + PITR procedure documented in DISASTER_RECOVERY.md (setup, base backup, replay, promotion, verification, production caveats)",
@@ -130,7 +135,13 @@
         "Script cleans up its own Docker container/volumes (prefix aegis-pitr-) and never touches other containers"
       ],
       "merge_gate": "drill manifest ok=true against local PG 16 container + coordinator inspects manifest and reruns --help/syntax checks",
-      "evidence": [],
+      "evidence": [
+        "scripts/pg_pitr_drill.py (WAL archive \u2192 base backup \u2192 restore to T \u2192 promote \u2192 chain/count verification \u2192 manifest, cleanup)",
+        "docs/reports/pg-pitr-drill/aegistrace-pg-pitr-20270101T142746Z.json (agent run, ok=true)",
+        "docs/reports/pg-pitr-drill/aegistrace-pg-pitr-20270101T144652Z.json (independent integrator re-run, ok=true)",
+        "DISASTER_RECOVERY.md PITR section",
+        ".ecc/handoffs/card-006-result.md"
+      ],
       "handoff": ".ecc/handoffs/card-006-result.md",
       "size": "M-L",
       "scope": [
@@ -178,8 +189,8 @@
       "id": "aegistrace-card-009",
       "title": "Tuned co-located PostgreSQL benchmark + pool sizing validation",
       "owner": "pg-perf-work (subagent)",
-      "state": "running",
-      "branch": "team/v0.10-orchestration",
+      "state": "merged",
+      "branch": "main",
       "worktree": ".",
       "acceptance": [
         "Co-located Linux run: API + PostgreSQL 16 + load generator on one Docker network (existing deploy/Dockerfile.backend image; results not round-trip bound via Docker Desktop port-forward)",
@@ -190,7 +201,10 @@
       ],
       "merge_gate": "results JSON shows 0 errors + chains valid + latency recorded for both pool configs; methodology updated; coordinator reviews artifacts",
       "evidence": [
-        "docs/benchmarks/load-results-postgres.json (prior round-trip-bound baseline, v0.8)"
+        "benchmarks/pg_colocated_bench.py (API + PG16 + load client on one Docker network, 2 pool configs, cleanup)",
+        "docs/benchmarks/pg-colocated-2027-01-01.json (default 10/20: 83.0 ev/s; tuned 16/32: 86.3 ev/s; 0 errors; chains valid)",
+        "BENCHMARK_METHODOLOGY.md \u00a75c (honest caveats: no gain from co-location/pool tuning; not a capacity benchmark)",
+        ".ecc/handoffs/card-009-result.md"
       ],
       "handoff": ".ecc/handoffs/card-009-result.md",
       "size": "M",
@@ -210,6 +224,9 @@
     "mode": "parallel subagents (native swarm) with disjoint file ownership in one worktree; single integrator merges",
     "branch": "team/v0.10-orchestration",
     "base": "main@1d89885 (v0.9.3)",
-    "started_at": "2027-01-01T18:40:00+05:30"
+    "started_at": "2027-01-01T18:40:00+05:30",
+    "completed_at": "2027-01-01T20:35:00+05:30",
+    "result": "3/3 cards merged into main (local); push/CI pending approval",
+    "concurrent_session_note": "another session committed console design pass 9d396ea on the team branch (same content as main c1c9a2c); integrator rebased onto main and ff-merged"
   }
 }

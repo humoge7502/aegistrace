@@ -400,3 +400,39 @@ Moved to **A (implemented + verified)**:
 **Counts after session:** SQLite **162** backend tests (87% coverage); TS SDK 20/20; AttackBench
 14/14; DetectionBench 14/14; migration zero drift; Docker Compose E2E 34/34; PG async probe
 2,400 events 0 errors; SBOM 0.9.1.
+
+
+### 2027-01-01 — v0.10.0 team-orchestration pass 1 (COMPLETE — verified locally; push pending)
+
+Report: `docs/reports/V0.10-REPORT.md`; self-review: `V0.10-REVIEW.md`; board `.ecc/agent-kanban.json`.
+
+Moved to **A (implemented + verified)**:
+- **OpenTelemetry OTLP/HTTP JSON export** (card 004, zero new deps): `backend/app/observability/otel.py`
+  (`OTelExporter`, payload builders), `Metrics.snapshot()`, lifespan + middleware wiring in
+  `main.py`, `AEGISTRACE_OTEL_*` settings; metrics (`/v1/metrics`: HTTP counters + p50/p95 gauges,
+  other counters) and HTTP server spans (`/v1/traces`, W3C trace/span ids, skip health probes);
+  no-op when endpoint unset; bounded buffer; background flush + shutdown flush; 12 tests
+  (`test_otel.py`); `OPERATIONS.md` §8.
+- **PostgreSQL PITR / WAL-archive drill** (card 006): `scripts/pg_pitr_drill.py` (PG 16 container,
+  `archive_mode=on`, `pg_basebackup`, `restore_command` + `recovery_target_time` + promote,
+  `verify_all_chains` + counts, manifest `aegistrace-pg-pitr-drill-v1`, cleanup); manifests
+  `docs/reports/pg-pitr-drill/aegistrace-pg-pitr-20270101T142746Z.json` (agent) and
+  `…T144652Z.json` (independent integrator re-run), both `ok: true`; `DISASTER_RECOVERY.md`
+  procedure + caveats (base backup must predate target — PG 16.16 FATAL otherwise).
+- **Co-located PostgreSQL benchmark + pool sizing** (card 009): `benchmarks/pg_colocated_bench.py`
+  (API + PG16 + load client on one Docker network, fresh DB per run, cleanup);
+  `docs/benchmarks/pg-colocated-2027-01-01.json` — default 10/20: 83.0 ev/s p50 1.62 s; tuned
+  16/32: 86.3 ev/s p50 1.67 s; both 0 errors, chains valid; `BENCHMARK_METHODOLOGY.md` §5c.
+- Verification: SQLite 199 tests; PG 16 198 passed + 1 skipped; ruff/bandit/secret scan/migration
+  gate; AttackBench/DetectionBench; TS SDK 19 unit; frontend lint+build; release 0.10.0 + signed
+  manifest.
+
+Still **E/F (roadmap)**: WebAuthn/passkeys (002), SAML 2.0 + SCIM 2.0 (003), pluggable
+KMS/HSM/Sigstore signer (005), live provider smoke tests (007, blocked on credentials),
+independent pen test/compliance (008, external auditor), live IdP OIDC test, capacity-grade PG
+benchmark, production PITR/off-host WAL archive, OTel gRPC/SDK interop, Playwright E2E local
+re-run, push + remote CI + release approval.
+
+**Counts after pass:** SQLite 199 backend tests; PostgreSQL 16 198 + 1 skipped; TS SDK 20 (19 +
+1 live skipped); E2E 34/34 (last run v0.9.x); SBOM 0.10.0; migration zero drift; release manifest
+signed (v0.10.0).
