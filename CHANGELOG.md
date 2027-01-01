@@ -2,6 +2,26 @@
 
 All notable changes to AegisTrace. Format based on Keep a Changelog; versioning follows semver.
 
+## [0.9.2] — 2027-01-01
+
+### Fixed — CI and PostgreSQL regressions caught by remote GitHub Actions
+- **PostgreSQL tenant-edit discard**: `_locked_tenant` on PostgreSQL refreshed the tenant row
+  with `populate_existing=True` without flushing pending changes first, discarding unflushed
+  org settings / plan / approval toggles during ingestion. Added `session.flush()` before the
+  refresh. Verified locally on PostgreSQL 16: **161 passed, 1 skipped** (and CI `postgres`
+  job green).
+- **CI `sdk-ts` job**: `node --test test/` fails on Node 22 (`Cannot find module .../test`);
+  switched to `node --test` (auto-discovery). Verified locally: 20 tests (19 pass, 1 skipped).
+- **CI `container-scan` job**: pinned `aquasecurity/trivy-action@v0.36.0` (0.28.0 does not
+  exist), pass `trivyignores: .trivyignore`, enforce `exit-code: "1"` on HIGH/CRITICAL.
+- **Remaining Dependabot alerts**: upgraded `eslint-config-next` to 16.5.3, overrode
+  `typescript-eslint` 8.79.0 (minimatch 11.0.33) and `js-yaml` 4.3.3; fixed the new
+  next/link lint rule in `SiteHeader.tsx` (`<a>` → `<Link>`).
+
+### CI
+- Remote GitHub Actions run `53120896605` on `main`: **all 7 jobs green** (dependency-audit,
+  container-scan, postgres, backend, sdk-ts, frontend, e2e).
+
 ## [0.9.1] — 2027-01-01
 
 ### Fixed — production bugs found by full Docker Compose + PostgreSQL validation

@@ -1,14 +1,14 @@
 {
   "manifest_version": "1",
   "product": "aegistrace",
-  "version": "0.9.1",
-  "generated_at": "2027-01-01T09:20:01.692140+00:00",
-  "commit": "0c9543546f2a4667fb46bb388c0cb65ce903de59",
-  "worktree_dirty": false,
+  "version": "0.9.2",
+  "generated_at": "2027-01-01T10:07:42.957056+00:00",
+  "commit": "82f302557cd7b0904cde7f2e6a0bf4d1b6a8a4aa",
+  "worktree_dirty": true,
   "artefacts": [
     {
       "name": "docs/sbom/aegistrace.cdx.json",
-      "sha256": "sha256:4c2ed032f5347fc0bd70cedcef0da0927728fe321cc0ad8b6a901e62b53fa885",
+      "sha256": "sha256:9359960ce40011e1e3ee917a499a1faeec744ecd9cc5e70ddc9e19768a87cd32",
       "bytes": 16826
     },
     {

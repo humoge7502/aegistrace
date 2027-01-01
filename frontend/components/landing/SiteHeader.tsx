@@ -44,9 +44,9 @@ export function SiteHeader() {
 
         <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
           {NAV.map((item) => (
-            <a key={item.href} href={item.href} className="navlink text-sm text-ink-dim transition-colors hover:text-ink">
+            <Link key={item.href} href={item.href} className="navlink text-sm text-ink-dim transition-colors hover:text-ink">
               {item.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
