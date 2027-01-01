@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     # --- observability ---
     log_json: bool = False      # JSON log lines with request_id/trace_id
     log_requests: bool = True   # one structured access log line per request
+    # Optional OpenTelemetry OTLP/HTTP JSON export (card 004). Disabled when otel_endpoint is unset.
+    otel_endpoint: str | None = None            # OTLP/HTTP base URL, e.g. http://127.0.0.1:4318
+    otel_service_name: str = "aegistrace"
+    otel_export_interval_seconds: float = 15.0  # background flush cadence (clamped by the exporter)
+    otel_headers: dict[str, str] = {}           # extra headers sent to the collector (env: JSON object)
+    otel_max_buffer: int = 2000                 # bounded span/measurement buffer (oldest dropped)
 
     # --- governance ---
     require_approvals: bool = False  # two-person approval for high-risk admin actions (tenant setting overrides)

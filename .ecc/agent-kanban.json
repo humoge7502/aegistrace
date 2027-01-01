@@ -1,9 +1,17 @@
 {
   "project": "AegisTrace",
   "version": "0.9.3",
-  "updated_at": "2027-01-01T17:45:00+05:30",
+  "updated_at": "2027-01-01T18:40:00+05:30",
   "integrator": "coordinator",
-  "columns": ["backlog", "ready", "running", "review", "blocked", "merged", "archived"],
+  "columns": [
+    "backlog",
+    "ready",
+    "running",
+    "review",
+    "blocked",
+    "merged",
+    "archived"
+  ],
   "cards": [
     {
       "id": "aegistrace-card-001",
@@ -30,52 +38,71 @@
     {
       "id": "aegistrace-card-002",
       "title": "WebAuthn / passkeys second factor",
-      "owner": "unassigned (backend/security lane)",
+      "owner": "security-lane (next cycle)",
       "state": "backlog",
       "branch": null,
       "worktree": null,
       "acceptance": [
         "Registration + authentication ceremony endpoints with challenge storage, origin/RP ID verification, credential counter replay guard",
-        "Console enrollment and login UI", "Unit + integration tests; feature-flag/entitlement default"
+        "Console enrollment and login UI",
+        "Unit + integration tests; feature-flag/entitlement default"
       ],
       "merge_gate": "tests + ruff/bandit + migration gate + CI green",
       "evidence": [],
-      "handoff": "ROADMAP.md"
+      "handoff": "ROADMAP.md",
+      "size": "L",
+      "next_action": "split into (a) WebAuthn ceremony endpoints + credential store + replay guard, (b) console enrollment/login UI; spike CBOR/attestation approach (cryptography or small CBOR parser) before starting"
     },
     {
       "id": "aegistrace-card-003",
       "title": "SAML 2.0 + SCIM 2.0 user lifecycle",
-      "owner": "unassigned (backend/identity lane)",
+      "owner": "identity-lane (next cycle)",
       "state": "backlog",
       "branch": null,
       "worktree": null,
       "acceptance": [
         "SAML SP metadata/ACS with assertion signature validation",
-        "SCIM /Users + /Groups provisioning/deprovisioning with tenant scoping", "Stub-IdP tests"
+        "SCIM /Users + /Groups provisioning/deprovisioning with tenant scoping",
+        "Stub-IdP tests"
       ],
       "merge_gate": "tests + security review + CI green",
       "evidence": [],
-      "handoff": "ROADMAP.md"
+      "handoff": "ROADMAP.md",
+      "size": "L",
+      "next_action": "scope SAML SP (metadata, ACS, signature validation) first; SCIM /Users + /Groups second; stub IdP tests"
     },
     {
       "id": "aegistrace-card-004",
       "title": "OpenTelemetry OTLP export (traces + metrics)",
-      "owner": "unassigned (platform/observability lane)",
-      "state": "backlog",
-      "branch": null,
-      "worktree": null,
+      "owner": "otel-work (subagent)",
+      "state": "running",
+      "branch": "team/v0.10-orchestration",
+      "worktree": ".",
       "acceptance": [
-        "Optional OTLP exporter configured via env; no-op when unset",
-        "HTTP/ingestion span + worker metrics; doc in OPERATIONS.md"
+        "Optional OTLP/HTTP JSON exporter configured via env (AEGISTRACE_OTEL_ENDPOINT); complete no-op (no task, no network) when unset",
+        "OTLP metrics payload from in-process Metrics counters/duration summaries + OTLP trace spans for HTTP requests (trace id propagated from traceparent/W3C context), bounded buffer, background flush + shutdown flush",
+        "Zero new dependencies (httpx only); collector failures never affect request handling",
+        "Tests: payload shape, no-op when unset, end-to-end against a local stub collector (metrics + traces, headers), failure tolerance",
+        "OPERATIONS.md section documents env vars, exported signals, limitations"
       ],
-      "merge_gate": "tests + CI green",
+      "merge_gate": "pytest backend/tests/test_otel.py + pytest backend/tests (SQLite) + ruff/bandit + integrator wiring review",
       "evidence": [],
-      "handoff": "ROADMAP.md"
+      "handoff": ".ecc/handoffs/card-004-result.md",
+      "size": "M",
+      "scope": [
+        "backend/app/observability/__init__.py (new)",
+        "backend/app/observability/otel.py (new)",
+        "backend/app/core/metrics.py (add read-only snapshot accessor only)",
+        "backend/app/main.py (lifespan task start/stop + span recording in request_context middleware)",
+        "backend/tests/test_otel.py (new)",
+        "OPERATIONS.md (append OpenTelemetry section only)",
+        ".ecc/handoffs/card-004-result.md"
+      ]
     },
     {
       "id": "aegistrace-card-005",
       "title": "Pluggable signer: KMS / HSM / Sigstore keyless",
-      "owner": "unassigned (security/evidence lane)",
+      "owner": "evidence-lane (next cycle)",
       "state": "backlog",
       "branch": null,
       "worktree": null,
@@ -85,22 +112,33 @@
       ],
       "merge_gate": "crypto tests + security review + CI green",
       "evidence": [],
-      "handoff": "ROADMAP.md"
+      "handoff": "ROADMAP.md",
+      "size": "M-L",
+      "next_action": "read backend/app/evidence/keys.py + signing call sites; define Signer protocol (local Ed25519 + KMS adapter boundary) before touching certificate/DSSE paths"
     },
     {
       "id": "aegistrace-card-006",
       "title": "PostgreSQL PITR / WAL-archive restore drill",
-      "owner": "unassigned (devops lane)",
-      "state": "backlog",
-      "branch": null,
-      "worktree": null,
+      "owner": "pg-pitr-work (subagent)",
+      "state": "running",
+      "branch": "team/v0.10-orchestration",
+      "worktree": ".",
       "acceptance": [
-        "WAL archiving + PITR procedure documented in DISASTER_RECOVERY.md",
-        "Repeatable drill script with manifest and chain verification"
+        "WAL archiving + PITR procedure documented in DISASTER_RECOVERY.md (setup, base backup, replay, promotion, verification, production caveats)",
+        "scripts/pg_pitr_drill.py performs a real drill on a local PG 16 Docker container: enable archive_mode + archive_command, migrate schema, seed hash-chained data, record target time, add post-target rows, pg_basebackup, restore + restore_command + recovery_target_time + promote, verify chains valid at target AND post-target rows absent",
+        "Manifest JSON (format aegistrace-pg-pitr-drill-v1) written to docs/reports/pg-pitr-drill/ with ok=true, WAL segment counts, target time, counts source vs restored, chains_valid",
+        "Script cleans up its own Docker container/volumes (prefix aegis-pitr-) and never touches other containers"
       ],
-      "merge_gate": "drill passes against local PG 16 container",
+      "merge_gate": "drill manifest ok=true against local PG 16 container + coordinator inspects manifest and reruns --help/syntax checks",
       "evidence": [],
-      "handoff": "DISASTER_RECOVERY.md"
+      "handoff": ".ecc/handoffs/card-006-result.md",
+      "size": "M-L",
+      "scope": [
+        "scripts/pg_pitr_drill.py (new)",
+        "DISASTER_RECOVERY.md (append/replace PITR section)",
+        "docs/reports/pg-pitr-drill/*.json (drill manifest evidence)",
+        ".ecc/handoffs/card-006-result.md"
+      ]
     },
     {
       "id": "aegistrace-card-007",
@@ -131,23 +169,47 @@
       ],
       "merge_gate": "independent auditor sign-off",
       "blocker": "Requires external auditor engagement and founder approval (cost + contracting)",
-      "evidence": ["docs/security/V0.9-SECURITY-REVIEW.md (self-assessment only)"],
+      "evidence": [
+        "docs/security/V0.9-SECURITY-REVIEW.md (self-assessment only)"
+      ],
       "handoff": "docs/compliance/GDPR_DPDP_SOC2_ISO.md"
     },
     {
       "id": "aegistrace-card-009",
       "title": "Tuned co-located PostgreSQL benchmark + pool sizing validation",
-      "owner": "unassigned (performance lane)",
-      "state": "ready",
-      "branch": null,
-      "worktree": null,
+      "owner": "pg-perf-work (subagent)",
+      "state": "running",
+      "branch": "team/v0.10-orchestration",
+      "worktree": ".",
       "acceptance": [
-        "Linux co-located PG 16 run with tuned pool/batching",
-        "Documented methodology/results in docs/benchmarks/ (honest caveats)"
+        "Co-located Linux run: API + PostgreSQL 16 + load generator on one Docker network (existing deploy/Dockerfile.backend image; results not round-trip bound via Docker Desktop port-forward)",
+        "2,400-event probe (benchmarks/load_test.py, 8 workers x 15 batches x 20 events) with 0 errors and raw + audit chains valid for at least two pool configurations (default 10/20 vs tuned, via AEGISTRACE_DB_POOL_SIZE / AEGISTRACE_DB_MAX_OVERFLOW)",
+        "Results JSON under docs/benchmarks/ with config, latency percentiles, throughput, chain validity, environment metadata",
+        "BENCHMARK_METHODOLOGY.md subsection with numbers and honest caveats (same Docker Desktop VM, not bare metal; client inside network; setup reproducible via the script)",
+        "Harness cleans up its own containers/network/image (prefix aegis-bench-)"
       ],
-      "merge_gate": "2,400-event probe 0 errors, chains valid, latency recorded",
-      "evidence": ["docs/benchmarks/load-results-postgres.json (round-trip-bound prior run)"],
-      "handoff": "BENCHMARK_METHODOLOGY.md"
+      "merge_gate": "results JSON shows 0 errors + chains valid + latency recorded for both pool configs; methodology updated; coordinator reviews artifacts",
+      "evidence": [
+        "docs/benchmarks/load-results-postgres.json (prior round-trip-bound baseline, v0.8)"
+      ],
+      "handoff": ".ecc/handoffs/card-009-result.md",
+      "size": "M",
+      "scope": [
+        "benchmarks/pg_colocated_bench.py (new orchestrator/harness)",
+        "benchmarks/pg_colocated_compose.yml (new, optional)",
+        "docs/benchmarks/pg-colocated-*.json (results)",
+        "BENCHMARK_METHODOLOGY.md (append co-located subsection only)",
+        ".ecc/handoffs/card-009-result.md"
+      ]
     }
-  ]
+  ],
+  "next_release": "0.10.0",
+  "pass": {
+    "id": "v0.10-pass-1",
+    "integrator": "coordinator (current session)",
+    "mode": "parallel subagents (native swarm) with disjoint file ownership in one worktree; single integrator merges",
+    "branch": "team/v0.10-orchestration",
+    "base": "main@1d89885 (v0.9.3)",
+    "started_at": "2027-01-01T18:40:00+05:30"
+  }
 }
