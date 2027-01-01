@@ -2,9 +2,9 @@
   "manifest_version": "1",
   "product": "aegistrace",
   "version": "0.9.3",
-  "generated_at": "2027-01-01T11:32:05.930510+00:00",
-  "commit": "15936a728aed1c39dd579ba5efcf5263434e6411",
-  "worktree_dirty": true,
+  "generated_at": "2027-01-01T11:55:43.961708+00:00",
+  "commit": "aff7e5c3cb4a6d9869a77b7c0368b9e22cabb310",
+  "worktree_dirty": false,
   "artefacts": [
     {
       "name": "docs/sbom/aegistrace.cdx.json",
