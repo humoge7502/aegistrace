@@ -133,6 +133,56 @@ def ingest_events(
     return {"accepted": len(results), "results": results}
 
 
+@router.post("/ingest/otlp/v1/traces", tags=["ingest"])
+async def ingest_otlp_traces(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: dict = Depends(get_auth),
+):
+    """Optional OTLP/HTTP JSON trace receiver (AG-005).
+
+    Disabled unless ``AEGISTRACE_OTEL_INGEST_ENABLED=true``. Maps GenAI/MCP/tool/retrieval
+    spans to standard provenance events and processes them through the normal ingestion
+    pipeline (hash chain, baselines, detections, certificates). Returns the OTLP partial
+    success shape ``{"partialSuccess": {}}``.
+    """
+    require_role(auth, allowed=INGEST_ROLES)
+    settings = get_settings()
+    if not getattr(settings, "otel_ingest_enabled", False):
+        raise HTTPException(status_code=404, detail="OTLP span ingestion is not enabled "
+                                                    "(set AEGISTRACE_OTEL_INGEST_ENABLED=true)")
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="OTLP payload must be JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="OTLP payload must be an object")
+    from backend.app.collect.otlp import map_otlp_traces
+    from backend.app.collect.schemas import EventIn
+    raw_events = map_otlp_traces(payload)
+    if not raw_events:
+        return {"partialSuccess": {}, "accepted": 0}
+    tenant_id = tenant_uuid(auth)
+    from backend.app.collect.ingest import process_event
+    signer_key, key_id = key_service.get_active_signer(db, settings, request.app.state.signer_cache)
+    tenant_row = db.get(models.Tenant, tenant_id)
+    tenant_name = tenant_row.name if tenant_row else "unknown"
+    accepted = 0
+    for idx, raw in enumerate(raw_events):
+        ev = EventIn(**raw)
+        try:
+            with db.begin_nested():
+                process_event(db, tenant_id, ev, signer_key, key_id, tenant_name)
+            accepted += 1
+        except ValueError:
+            continue
+    bump_usage(db, tenant_id, events_ingested=accepted)
+    audit_record(db, auth, "events.ingest.otlp", "otlp_traces", f"{accepted}",
+                 {"accepted": accepted, "mapped": len(raw_events)})
+    request.app.state.metrics.bump("events_ingested", accepted)
+    return {"partialSuccess": {}, "accepted": accepted, "mapped": len(raw_events)}
+
+
 @router.get("/ingest/jobs/{job_id}", tags=["ingest"])
 def get_ingest_job(job_id: str, db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
     require_role(auth, allowed={Role.ADMIN, Role.OPERATOR, Role.AGENT})

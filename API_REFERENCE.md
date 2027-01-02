@@ -17,6 +17,7 @@ OpenAPI schema is served at `/openapi.json` and Swagger UI at `/docs`.
 |---|---|---|---|
 | POST | `/api/v1/events/batch` | ingest | Body `{events:[{kind, execution_external_id, event_id?, schema_version?, ts?, payload}]}` (`1..1000` events). Query `on_error=strict\|continue` (default strict → 422 on first bad event; continue → per-event savepoint isolation, returns `accepted/rejected/errors/results`). Query `sync=1` bypasses the async queue. When `AEGISTRACE_INGEST_ASYNC=true` returns **202** `{queued:true, job_id}`; **503** + `Retry-After` when the queue is full. |
 | GET | `/api/v1/ingest/jobs/{job_id}` | admin, operator, agent | Async job status: `queued\|processing\|done\|failed`, attempts, result/error, timestamps. |
+| POST | `/api/v1/ingest/otlp/v1/traces` | ingest | Optional OTLP/HTTP JSON trace receiver (v0.11.1, requires `AEGISTRACE_OTEL_INGEST_ENABLED=true`, 404 otherwise). Maps GenAI/MCP/tool/retrieval spans to `execution.started`/`step.ended`/`execution.finished`; returns `{partialSuccess, accepted, mapped}`. |
 
 Event kinds: `execution.started`, `execution.finished`, `step.started`, `step.ended`,
 `component.observed`, `component.dependency`, `output.produced`, `prompt.pinned`.

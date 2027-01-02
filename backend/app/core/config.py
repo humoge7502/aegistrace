@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     otel_export_interval_seconds: float = 15.0  # background flush cadence (clamped by the exporter)
     otel_headers: dict[str, str] = {}           # extra headers sent to the collector (env: JSON object)
     otel_max_buffer: int = 2000                 # bounded span/measurement buffer (oldest dropped)
+    # AG-005: optional OTLP/HTTP JSON trace receiver at POST /api/v1/ingest/otlp/v1/traces
+    # (maps GenAI/MCP/tool/retrieval spans to provenance events). Disabled by default.
+    otel_ingest_enabled: bool = False
 
     # --- governance ---
     require_approvals: bool = False  # two-person approval for high-risk admin actions (tenant setting overrides)

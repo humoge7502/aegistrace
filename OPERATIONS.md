@@ -249,3 +249,16 @@ Limitations:
 - `AEGISTRACE_SIGNER_MODE=pem` or `external` with `AEGISTRACE_SIGNER_KEY_PEM`: the Ed25519 private key PEM is injected from a secret manager; it is never written to disk (`private_key_file` stays NULL in `signing_keys`, and the registry stores only the public PEM).
 - External KMS / HSM / Sigstore adapters plug in through `backend.app.evidence.signer.make_external_signer(key_id=..., public_key_pem=..., sign_fn=...)` (or an equivalent object implementing `sign(payload)->bytes` and `public_key()`); no cloud KMS SDK is shipped in this release. Verification stays offline against the published public key (`aegistrace-verify dsse`).
 
+
+
+## 9. OpenTelemetry span ingestion (OTLP/HTTP JSON, opt-in, v0.11.1)
+
+The backend can *receive* OTLP/HTTP JSON traces at `POST /api/v1/ingest/otlp/v1/traces`
+(tenant-scoped API key with ingest role) and map GenAI / MCP / tool / retrieval spans to
+standard AegisTrace provenance events (one execution per trace, `step.ended` per relevant
+span, hash-chained and verified like SDK telemetry). Disabled unless
+`AEGISTRACE_OTEL_INGEST_ENABLED=true` (404 otherwise). Never sends content raw: prompt/
+content-like attributes are stored as `sha256:` hashes only; scalars are bounded to 256
+chars; max 500 spans per request. Span classification uses semantic-convention attributes:
+`gen_ai.system` + `gen_ai.request.model` → `model`; `mcp.server.name`/`mcp.tool.name` → `mcp`;
+`gen_ai.tool.name`/`tool.name` → `tool`; `retrieval.index`/`db.system` → `retrieval`.
