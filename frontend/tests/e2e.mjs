@@ -28,6 +28,21 @@ function check(name, cond, extra = "") {
   }
 }
 
+// Next.js hydrates client components after DOMContentLoaded; clicking a tab before
+// hydration attaches is a no-op. Retry the tab click until the password form renders.
+async function gotoLoginAndOpenPasswordTab(pg) {
+  await pg.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+  await pg.waitForFunction(() => document.readyState === "complete", null, { timeout: 15000 });
+  for (let i = 0; i < 30; i++) {
+    if (await pg.locator("#email").count()) return;
+    const tab = pg.locator('button[role="tab"]:has-text("Email")');
+    if (await tab.count()) await tab.first().click({ timeout: 2000 }).catch(() => {});
+    if (await pg.locator("#email").count()) return;
+    await pg.waitForTimeout(250);
+  }
+  throw new Error("password tab did not render after hydration");
+}
+
 // Minimal TOTP (RFC 6238, 6 digits, 30s) so the browser flow can be exercised end-to-end.
 function base32Decode(input) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -188,8 +203,7 @@ const userCtx = await browser.newContext();
 const userPage = await userCtx.newPage();
 const userErrors = [];
 userPage.on("pageerror", (err) => userErrors.push(String(err)));
-await userPage.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
-await userPage.click('button[role="tab"]:has-text("Email")');
+await gotoLoginAndOpenPasswordTab(userPage);
 await userPage.fill("#email", userEmail);
 await userPage.fill("#password", userPassword);
 await userPage.click('button[type="submit"]');
@@ -205,17 +219,13 @@ await userPage.goto(`${BASE}/app`, { waitUntil: "domcontentloaded" });
 check("logged-out session is redirected to /login", new URL(userPage.url()).pathname === "/login");
 
 // wrong password shows the generic error, not account details
-await userPage.fill("#email", userEmail).catch(() => {});
-const stillLogin = new URL(userPage.url()).pathname === "/login";
-if (stillLogin) {
-  await userPage.click('button[role="tab"]:has-text("Email")').catch(() => {});
-  await userPage.fill("#email", userEmail);
-  await userPage.fill("#password", "definitely-the-wrong-password");
-  await userPage.click('button[type="submit"]');
-  await userPage.locator("#login-error").waitFor({ timeout: 15000 });
-  const errText = await userPage.locator("#login-error").innerText();
-  check("wrong password shows generic error", errText.includes("invalid email or password"), errText);
-}
+await gotoLoginAndOpenPasswordTab(userPage);
+await userPage.fill("#email", userEmail);
+await userPage.fill("#password", "definitely-the-wrong-password");
+await userPage.click('button[type="submit"]');
+await userPage.locator("#login-error").waitFor({ timeout: 15000 });
+const errText = await userPage.locator("#login-error").innerText();
+check("wrong password shows generic error", errText.includes("invalid email or password"), errText);
 check("no uncaught page errors (password user)", userErrors.length === 0, userErrors.join(" | "));
 await userCtx.close();
 
@@ -253,8 +263,7 @@ const mfaCtx = await browser.newContext();
 const mfaPage = await mfaCtx.newPage();
 const mfaErrors = [];
 mfaPage.on("pageerror", (err) => mfaErrors.push(String(err)));
-await mfaPage.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
-await mfaPage.click('button[role="tab"]:has-text("Email")');
+await gotoLoginAndOpenPasswordTab(mfaPage);
 await mfaPage.fill("#email", mfaEmail);
 await mfaPage.fill("#password", mfaPassword);
 await mfaPage.click('button[type="submit"]');
