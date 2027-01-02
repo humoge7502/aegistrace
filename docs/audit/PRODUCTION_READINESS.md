@@ -44,3 +44,24 @@
 4. Configure OIDC/SAML/SCIM (Enterprise plan) and test against the real IdP.
 5. Run `scripts/check_migrations.py`; apply migrations before start.
 6. Enable `AEGISTRACE_OTEL_ENDPOINT` if shipping telemetry.
+
+
+## Follow-up validation (2027-01-02, later session)
+
+- **Docker Compose build + stack (local)**: `docker compose -f deploy/docker-compose.yml build` succeeded for
+  `aegistrace-backend`, `aegistrace-worker`, `aegistrace-frontend`. `up -d`: PostgreSQL 16 and backend
+  came up **healthy**; `GET /readyz` → `{"status":"ready","version":"0.11.0","key_id":"aegistrace-dev-1","database":"ok"}`.
+  The frontend container could not bind host port 3000 because another local process occupied it
+  (environment conflict, not a repo defect); worker was skipped because the stack was interrupted by that
+  port failure. Stack torn down with `down -v`. CI `e2e` job on `0170a19`/`7c53ec1` passed 34/34 Playwright
+  checks against this same compose topology.
+- **AttackBench / DetectionBench re-run**: all attack scenarios detected (path-deviation, multi-component,
+  forged-attestation, stale-trust, historical-dependency-compromise, behaviour-loop, prompt-provenance-change,
+  self-rerun-claim, remote-mcp-transport); benign controls OK (`docs/benchmarks/{attackbench,detection-bench}-results.json`
+  refreshed). Synthetic fixtures only — not real-world accuracy.
+- **Console passkeys / identity-provider status UI** and **OTLP GenAI span ingestion** (`POST /api/v1/ingest/otlp/v1/traces`,
+  opt-in `AEGISTRACE_OTEL_INGEST_ENABLED`) implemented with tests (full backend suite **232 passed, 3 skipped**;
+  frontend lint + production build green).
+- **GitHub CLI auth expired** during this session (`gh` OAuth token invalid) — focused PR for
+  `feature/console-passkeys-otel` could not be opened via `gh`; the branch and `main` (`147e463`) were pushed
+  via git. Re-authenticate `gh auth login` to open/merge the PR and view CI on `147e463`.
