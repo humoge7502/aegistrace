@@ -357,3 +357,44 @@ def test_scim_user_lifecycle_groups_and_isolation(client, provisioned):
         assert any((r.detail or {}).get("via") == "scim" for r in rows)
     finally:
         settings.scim_enabled = False
+
+
+def test_scim_cannot_disable_or_demote_last_active_admin(client, provisioned):
+    """SEC-002 regression: SCIM must enforce the same last-active-admin invariant as users.py."""
+    admin = {"X-API-Key": provisioned["admin_key"]}
+    settings = client.app.state.settings
+    settings.scim_enabled = True
+    _set_plan(client, provisioned["tenant_id"], "enterprise")
+    try:
+        # provision an admin user via SCIM (this tenant has exactly one active admin)
+        r = client.post("/scim/v2/Users", headers=admin, json={
+            "userName": "scim.admin@corp.test", "displayName": "SCIM Admin",
+            "roles": [{"value": "admin"}], "active": True,
+        })
+        assert r.status_code == 201, r.text
+        uid = r.json()["id"]
+
+        # PATCH active=false on the only active admin -> 422 mutability
+        r = client.patch(f"/scim/v2/Users/{uid}", headers=admin,
+                         json={"Operations": [{"op": "replace", "path": "active", "value": False}]})
+        assert r.status_code == 422 and r.json().get("scimType") == "mutability", r.text
+
+        # PATCH role -> viewer -> 422 mutability
+        r = client.patch(f"/scim/v2/Users/{uid}", headers=admin,
+                         json={"Operations": [{"op": "replace", "value": {"roles": [{"value": "viewer"}]}}]})
+        assert r.status_code == 422 and r.json().get("scimType") == "mutability", r.text
+
+        # DELETE the only active admin -> 422
+        r = client.delete(f"/scim/v2/Users/{uid}", headers=admin)
+        assert r.status_code == 422, r.text
+
+        # once a second active admin exists, disabling the first is allowed
+        r = client.post("/scim/v2/Users", headers=admin, json={
+            "userName": "scim.admin2@corp.test", "roles": [{"value": "admin"}], "active": True,
+        })
+        assert r.status_code == 201, r.text
+        r = client.patch(f"/scim/v2/Users/{uid}", headers=admin,
+                         json={"Operations": [{"op": "replace", "path": "active", "value": False}]})
+        assert r.status_code == 200 and r.json()["active"] is False, r.text
+    finally:
+        settings.scim_enabled = False

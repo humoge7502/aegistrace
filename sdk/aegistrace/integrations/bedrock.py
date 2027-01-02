@@ -11,6 +11,7 @@ import functools
 import threading
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
@@ -37,7 +38,11 @@ def instrument(client) -> None:
             model_id = kwargs.get("modelId") or kwargs.get("model_id") or "unknown"
             meta: dict = {"provider": "bedrock",
                           "prompt_hash": hash_content(kwargs.get("messages") or kwargs.get("prompt"))}
-            result = original(*args, **kwargs)
+            try:
+                result = original(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"bedrock/{model_id}", meta, exc)
+                raise
             usage = (result or {}).get("usage") if isinstance(result, dict) else getattr(result, "usage", None)
             if isinstance(usage, dict):
                 meta["usage"] = {"input_tokens": usage.get("inputTokens"),
@@ -60,7 +65,11 @@ def instrument(client) -> None:
             model_id = kwargs.get("modelId") or kwargs.get("model_id") or "unknown"
             meta = {"provider": "bedrock", "prompt_hash": hash_content(kwargs.get("body")),
                     "operation": "invoke_model"}
-            result = original_invoke(*args, **kwargs)
+            try:
+                result = original_invoke(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"bedrock/{model_id}", meta, exc)
+                raise
             if not run.finished:
                 run.record_step("model", f"bedrock/{model_id}", meta=meta)
             return result

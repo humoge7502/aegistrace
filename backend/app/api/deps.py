@@ -46,6 +46,21 @@ def login_rate_ok(request: Request) -> bool:
     return limiter.allow(subject)
 
 
+def ai_summary_rate_ok(request: Request, tenant_id: str) -> bool:
+    """Per-tenant limit for the paid outbound AI-summary provider call."""
+    subject = f"ai-summary:{tenant_id}"
+    per_minute = int(getattr(request.app.state.settings, "ai_summary_rate_per_minute", 12))
+    if getattr(request.app.state, "rate_limit_backend", "memory") == "db":
+        try:
+            return db_rate_limit_allow(request.app.state.session_factory, subject, per_minute)
+        except Exception:  # pragma: no cover - counter glitch must not block authenticated work
+            pass
+    limiter = getattr(request.app.state, "ai_summary_limiter", None)
+    if limiter is None:
+        return True
+    return limiter.allow(subject)
+
+
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 

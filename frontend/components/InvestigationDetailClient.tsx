@@ -37,6 +37,9 @@ export type AiSummary = {
   summary: string;
   evidence_refs: Record<string, unknown>;
   disclaimer: string;
+  stale?: boolean;
+  truncated?: boolean;
+  contract?: { required_sections: string[]; present_sections?: string[]; missing_sections: string[] };
 };
 
 export type InvestigationDetail = {
@@ -115,6 +118,7 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
       if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "note failed"); return; }
       setNotes((ns) => [...ns, body]);
       setNoteBody("");
+      setAiSummary((s) => (s ? { ...s, stale: true } : s));
       await refreshTimeline();
     } finally { setBusy(false); }
   }
@@ -312,9 +316,14 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
                 </span>
                 <span className="mono text-ink-faint">model {aiSummary.model}</span>
                 <span className="text-ink-faint">{fmtDate(aiSummary.generated_at)}</span>
-                {aiSummaryStale(aiSummary, report) ? (
+                {aiSummary.stale === true || aiSummaryStale(aiSummary, report) ? (
                   <span className="rounded border border-untrust/40 bg-untrust/10 px-1.5 py-0.5 font-semibold text-untrust">
                     stale — report/notes changed after this summary; regenerate
+                  </span>
+                ) : null}
+                {aiSummary.truncated ? (
+                  <span className="rounded border border-degraded/40 bg-degraded/10 px-1.5 py-0.5 font-semibold text-degraded">
+                    truncated
                   </span>
                 ) : null}
               </div>
@@ -322,6 +331,11 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
                 {aiSummary.summary}
               </pre>
               <p className="text-[10px] text-ink-faint">{aiSummary.disclaimer}</p>
+              {aiSummary.contract && (aiSummary.contract.missing_sections ?? []).length > 0 ? (
+                <p className="text-[10px] text-degraded">
+                  Output does not contain the requested sections: {aiSummary.contract.missing_sections.join(", ")}
+                </p>
+              ) : null}
             </>
           )}
         </div>

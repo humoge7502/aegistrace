@@ -192,3 +192,116 @@ def test_ai_summary_prompt_injection_in_notes_is_withheld(client, provisioned, p
         assert any(injected in (e.get("summary") or "") for e in report["timeline"] if e["type"] == "note")
     finally:
         _restore(client, old)
+
+
+# --- agent-architecture-audit remediation, part 2 (fresh report, staleness, contract, limits)
+
+
+FULL_SECTIONS = (
+    "## Summary\nGrounded summary of stored evidence.\n"
+    "## Key evidence\n- item\n## Uncertainties\nNone.\n## Suggested next steps\nMonitor."
+)
+
+
+def test_ai_summary_fresh_report_server_side_staleness_and_regeneration(client, provisioned, provider):
+    admin = {"X-API-Key": provisioned["admin_key"]}
+    inv_id = _create_investigation(client, provisioned, "freshness case")
+    old = _configure(client, provider["url"])
+    _Provider.content = FULL_SECTIONS
+    try:
+        # snapshot the report first (console "generate report" button)
+        assert client.post(f"/api/v1/investigations/{inv_id}/report", headers=admin).status_code == 200
+        r = client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["truncated"] is False
+        assert body["contract"]["missing_sections"] == []
+        assert body["evidence_refs"]["notes_excluded"] == 1
+        detail = client.get(f"/api/v1/investigations/{inv_id}", headers=admin).json()
+        assert not detail["ai_summary"].get("stale")
+
+        # new evidence (note) arrives -> the stored summary is stale immediately (server-side)
+        assert client.post(f"/api/v1/investigations/{inv_id}/notes", headers=admin,
+                           json={"body": "second note after summary"}).status_code == 200
+        detail = client.get(f"/api/v1/investigations/{inv_id}", headers=admin).json()
+        assert detail["ai_summary"]["stale"] is True
+
+        # regenerating uses a FRESH report (note count 2), never the cached snapshot
+        r = client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin)
+        assert r.status_code == 200, r.text
+        assert r.json()["evidence_refs"]["notes_excluded"] == 2
+        user = provider["received"][-1]["body"]["messages"][1]["content"]
+        assert "second note after summary" not in user  # note bodies stay withheld
+        assert '"note_count": 2' in user
+        detail = client.get(f"/api/v1/investigations/{inv_id}", headers=admin).json()
+        assert not detail["ai_summary"].get("stale")
+
+        # rebuilding the report invalidates the summary snapshot
+        assert client.post(f"/api/v1/investigations/{inv_id}/report", headers=admin).status_code == 200
+        detail = client.get(f"/api/v1/investigations/{inv_id}", headers=admin).json()
+        assert detail["ai_summary"]["stale"] is True
+
+        # regenerate, then change investigation fields -> stale again
+        assert client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin).status_code == 200
+        assert client.patch(f"/api/v1/investigations/{inv_id}", headers=admin,
+                            json={"status": "active"}).status_code == 200
+        detail = client.get(f"/api/v1/investigations/{inv_id}", headers=admin).json()
+        assert detail["ai_summary"]["stale"] is True
+    finally:
+        _Provider.content = "## Summary\nGrounded summary of stored evidence."
+        _restore(client, old)
+
+
+def test_ai_summary_contract_check_truncation_and_endpoint_sanitisation(client, provisioned, provider):
+    from backend.app.investigations.ai import MAX_SUMMARY_CHARS, REQUIRED_SECTIONS, sanitize_endpoint
+
+    admin = {"X-API-Key": provisioned["admin_key"]}
+    inv_id = _create_investigation(client, provisioned, "contract case")
+    old = _configure(client, provider["url"])
+    try:
+        _Provider.content = "No headings at all - just prose."
+        r = client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["truncated"] is False
+        assert body["contract"]["missing_sections"] == list(REQUIRED_SECTIONS)
+
+        _Provider.content = FULL_SECTIONS
+        r = client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin)
+        body = r.json()
+        assert body["contract"]["missing_sections"] == []
+        assert "@" not in body["provider_endpoint"] and "?" not in body["provider_endpoint"]
+
+        _Provider.content = "## Summary\n" + ("x" * (MAX_SUMMARY_CHARS + 500))
+        r = client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin)
+        body = r.json()
+        assert body["truncated"] is True
+        assert body["summary"].endswith("…[truncated]")
+        assert len(body["summary"]) <= MAX_SUMMARY_CHARS + len("…[truncated]")
+
+        assert (sanitize_endpoint("https://user:pw@api.example.com/v1?token=abc#frag")
+                == "https://api.example.com/v1")
+        assert sanitize_endpoint("http://127.0.0.1:8080/v1") == "http://127.0.0.1:8080/v1"
+    finally:
+        _Provider.content = "## Summary\nGrounded summary of stored evidence."
+        _restore(client, old)
+
+
+def test_ai_summary_is_rate_limited_per_tenant(client, provisioned, provider):
+    from backend.app.core.security import RateLimiter
+
+    admin = {"X-API-Key": provisioned["admin_key"]}
+    inv_id = _create_investigation(client, provisioned, "rate limit case")
+    old = _configure(client, provider["url"])
+    saved = client.app.state.ai_summary_limiter
+    client.app.state.ai_summary_limiter = RateLimiter(2)
+    try:
+        codes = [client.post(f"/api/v1/investigations/{inv_id}/ai-summary", headers=admin).status_code
+                 for _ in range(3)]
+        assert codes == [200, 200, 429], codes
+        assert len(provider["received"]) == 2  # the 429 never reached the paid provider
+        detail = client.get(f"/api/v1/investigations/{inv_id}", headers=admin).json()
+        assert detail["ai_summary"] is not None  # previous summary preserved
+    finally:
+        client.app.state.ai_summary_limiter = saved
+        _restore(client, old)

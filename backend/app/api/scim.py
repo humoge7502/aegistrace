@@ -215,6 +215,16 @@ def get_user(ident: str, request: Request, db: Session = Depends(get_db),
     return _user_resource(_get_user(db, tenant_id, ident), _base(request))
 
 
+def _last_active_admin_guard(db: Session, user: models.User, new_status: UserStatus | None = None,
+                             new_role: Role | None = None):
+    """Mirror users.py: never disable/demote the last active admin via SCIM."""
+    if user.role == Role.ADMIN and user.status == UserStatus.ACTIVE:
+        if new_status == UserStatus.DISABLED or (new_role is not None and new_role != Role.ADMIN):
+            if identity.active_admin_users(db, user.tenant_id, exclude_id=user.id) == 0:
+                return _err(422, "cannot disable or demote the last active admin user", "mutability")
+    return None
+
+
 @router.patch("/Users/{ident}", tags=["scim"])
 def patch_user(ident: str, body: ScimPatchIn, request: Request,
                db: Session = Depends(get_db), auth: dict = Depends(get_auth)):
@@ -226,6 +236,9 @@ def patch_user(ident: str, body: ScimPatchIn, request: Request,
         value = op.get("value")
         if path == "active":
             active = bool(value)
+            guard = _last_active_admin_guard(db, user, new_status=UserStatus.ACTIVE if active else UserStatus.DISABLED)
+            if guard is not None:
+                return guard
             user.status = UserStatus.ACTIVE if active else UserStatus.DISABLED
             changes["active"] = active
             if not active:
@@ -243,6 +256,9 @@ def patch_user(ident: str, body: ScimPatchIn, request: Request,
         elif path == "" and isinstance(value, dict):
             if "active" in value:
                 active = bool(value["active"])
+                guard = _last_active_admin_guard(db, user, new_status=UserStatus.ACTIVE if active else UserStatus.DISABLED)
+                if guard is not None:
+                    return guard
                 user.status = UserStatus.ACTIVE if active else UserStatus.DISABLED
                 changes["active"] = active
                 if not active:
@@ -252,6 +268,9 @@ def patch_user(ident: str, body: ScimPatchIn, request: Request,
                 changes["displayName"] = user.name
             if "roles" in value and isinstance(value["roles"], list):
                 role = _role_from_body(value["roles"])
+                guard = _last_active_admin_guard(db, user, new_role=role)
+                if guard is not None:
+                    return guard
                 user.role = role
                 changes["role"] = role.value
     audit_record(db, auth, "user.update", "user", str(user.id), {"via": "scim", **changes})
@@ -264,6 +283,9 @@ def delete_user(ident: str, request: Request, db: Session = Depends(get_db),
                 auth: dict = Depends(get_auth)):
     tenant_id = _guard(request, db, auth)
     user = _get_user(db, tenant_id, ident)
+    guard = _last_active_admin_guard(db, user, new_status=UserStatus.DISABLED)
+    if guard is not None:
+        return guard
     user.status = UserStatus.DISABLED
     revoked = identity.revoke_user_sessions(db, user.id)
     audit_record(db, auth, "user.disable", "user", str(user.id),
