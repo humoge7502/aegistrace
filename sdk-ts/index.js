@@ -35,4 +35,4 @@ export {
 } from "./src/run.js";
 export { canonicalJson, documentRefs, hashContent, sha256Hex } from "./src/redaction.js";
 
-export const VERSION = "0.10.1";
+export const VERSION = "0.11.0";
