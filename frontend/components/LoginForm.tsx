@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { runAssertion, webauthnSupported } from "@/lib/webauthn";
 
@@ -21,14 +21,13 @@ export default function LoginForm({
   const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
-  const passkeyAvailable = useSyncExternalStore(
-    () => () => {},
-    () => webauthnSupported(),
-    () => false,
-  );
 
   async function passkeySignIn(e: React.FormEvent) {
     e.preventDefault();
+    if (!webauthnSupported()) {
+      setError("this browser does not support WebAuthn passkeys");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -125,19 +124,17 @@ export default function LoginForm({
         >
           Email &amp; password
         </button>
-        {passkeyAvailable ? (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "passkey"}
-            onClick={() => { setMode("passkey"); setNeedsTotp(false); setTotpCode(""); setError(null); }}
-            className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
-              mode === "passkey" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
-            }`}
-          >
-            Passkey
-          </button>
-        ) : null}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "passkey"}
+          onClick={() => { setMode("passkey"); setNeedsTotp(false); setTotpCode(""); setError(null); }}
+          className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
+            mode === "passkey" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
+          }`}
+        >
+          Passkey
+        </button>
       </div>
 
       {mode === "passkey" ? (
