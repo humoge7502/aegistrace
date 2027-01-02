@@ -20,9 +20,11 @@ from aegistrace.redaction import document_refs, hash_content
 class AegisTraceCallbackHandler:
     def __init__(self, provider: str = "langchain") -> None:
         self.provider = provider
-        self._llm: dict | None = None
-        self._tool: dict | None = None
-        self._retriever: dict | None = None
+        # Per-handler stacks: nested/concurrent invocations on a shared handler must not
+        # overwrite each other's pending state (agent-architecture-audit: hidden shared state).
+        self._llm: list[dict] = []
+        self._tool: list[dict] = []
+        self._retriever: list[dict] = []
 
     # --- LLM ------------------------------------------------------------------
 
@@ -31,15 +33,15 @@ class AegisTraceCallbackHandler:
         serialized = serialized or {}
         kw = serialized.get("kwargs") or {}
         model = kw.get("model_name") or kw.get("model") or serialized.get("name") or "unknown"
-        self._llm = {
+        self._llm.append({
             "model": str(model),
             "meta": {"provider": self.provider, "prompt_hash": hash_content(prompts or []),
                      "prompt_count": len(prompts or [])},
-        }
+        })
 
     def on_llm_end(self, response=None, **kwargs) -> None:
         run = current_run()
-        pending, self._llm = self._llm, None
+        pending = self._llm.pop() if self._llm else None
         if run is None or pending is None or run.finished:
             return
         meta = dict(pending["meta"])
@@ -54,7 +56,7 @@ class AegisTraceCallbackHandler:
 
     def on_llm_error(self, error: BaseException, **kwargs) -> None:
         run = current_run()
-        pending, self._llm = self._llm, None
+        pending = self._llm.pop() if self._llm else None
         if run is None or pending is None or run.finished:
             return
         run.record_step("model", f"{self.provider}/{pending['model']}",
@@ -66,11 +68,11 @@ class AegisTraceCallbackHandler:
     def on_tool_start(self, serialized: dict | None = None, input_str: str | None = None,
                       **kwargs) -> None:
         name = (serialized or {}).get("name") or kwargs.get("name") or "unknown"
-        self._tool = {"name": name, "meta": {"args_hash": hash_content(input_str or "")}}
+        self._tool.append({"name": name, "meta": {"args_hash": hash_content(input_str or "")}})
 
     def on_tool_end(self, output=None, **kwargs) -> None:
         run = current_run()
-        pending, self._tool = self._tool, None
+        pending = self._tool.pop() if self._tool else None
         if run is None or pending is None or run.finished:
             return
         meta = dict(pending["meta"])
@@ -79,7 +81,7 @@ class AegisTraceCallbackHandler:
 
     def on_tool_error(self, error: BaseException, **kwargs) -> None:
         run = current_run()
-        pending, self._tool = self._tool, None
+        pending = self._tool.pop() if self._tool else None
         if run is None or pending is None or run.finished:
             return
         run.record_step("tool", f"tool:{pending['name']}",
@@ -90,11 +92,11 @@ class AegisTraceCallbackHandler:
     def on_retriever_start(self, serialized: dict | None = None, query: str | None = None,
                            **kwargs) -> None:
         name = (serialized or {}).get("name") or kwargs.get("name") or "retriever"
-        self._retriever = {"name": name, "query_hash": hash_content(query or "")}
+        self._retriever.append({"name": name, "query_hash": hash_content(query or "")})
 
     def on_retriever_end(self, documents=None, **kwargs) -> None:
         run = current_run()
-        pending, self._retriever = self._retriever, None
+        pending = self._retriever.pop() if self._retriever else None
         if run is None or pending is None or run.finished:
             return
         docs = documents or []
@@ -105,7 +107,7 @@ class AegisTraceCallbackHandler:
 
     def on_retriever_error(self, error: BaseException, **kwargs) -> None:
         run = current_run()
-        pending, self._retriever = self._retriever, None
+        pending = self._retriever.pop() if self._retriever else None
         if run is None or pending is None or run.finished:
             return
         run.record_step("retrieval", f"retriever:{pending['name']}",

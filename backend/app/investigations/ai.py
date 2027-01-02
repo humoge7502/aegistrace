@@ -51,6 +51,36 @@ class AiSummaryProviderError(RuntimeError):
     pass
 
 
+def _count_note_timeline(report: dict) -> int:
+    return sum(1 for e in (report.get("timeline") or []) if e.get("type") == "note")
+
+
+def _note_hashes(report: dict) -> list[str]:
+    import hashlib
+    out = []
+    for e in (report.get("timeline") or []):
+        if e.get("type") == "note":
+            raw = str(e.get("summary") or "").encode("utf-8")
+            out.append("sha256:" + hashlib.sha256(raw).hexdigest())
+    return out[:50]
+
+
+def _strip_free_text(evidence: dict) -> dict:
+    """Remove investigator-authored free text from the prompt payload.
+
+    Timeline entries of type "note" carry arbitrary text written by a user; they
+    are never sent to the model (only a count + hashes are attached separately).
+    """
+    cleaned = dict(evidence)
+    cleaned["timeline"] = [e for e in (evidence.get("timeline") or [])
+                           if e.get("type") != "note"]
+    inv = dict(evidence.get("investigation") or {})
+    inv.pop("notes", None)
+    inv.pop("description", None)  # free-text authored by a user: never part of the model prompt
+    cleaned["investigation"] = inv
+    return cleaned
+
+
 def build_evidence_payload(report: dict) -> dict:
     """Trim the deterministic report to the evidence a summariser may see."""
     blast = report.get("blast_radius") or None
@@ -67,7 +97,7 @@ def build_evidence_payload(report: dict) -> dict:
             "remediation": blast.get("remediation"),
             "report": blast.get("report"),
         }
-    return {
+    return _strip_free_text({
         "investigation": report.get("investigation"),
         "summary": report.get("summary"),
         "generated_at": report.get("generated_at"),
@@ -76,7 +106,7 @@ def build_evidence_payload(report: dict) -> dict:
         "timeline": (report.get("timeline") or [])[:MAX_TIMELINE_EVENTS],
         "remediation": report.get("remediation"),
         "limitations": report.get("limitations"),
-    }
+    })
 
 
 def summarize_with_provider(settings, report: dict) -> dict:
@@ -88,7 +118,16 @@ def summarize_with_provider(settings, report: dict) -> dict:
             "AEGISTRACE_AI_SUMMARY_API_KEY")
 
     evidence = build_evidence_payload(report)
+    # The model must only interpret *stored evidence*, never investigator-authored
+    # notes or instruction-like text embedded in telemetry (agent-architecture-audit
+    # finding: notes were in the timeline sent to the model). Notes are stripped in
+    # build_evidence_payload and passed as a hash-only digest instead.
     evidence_json = json.dumps(evidence, ensure_ascii=False, default=str)
+    notes_digest = {
+        "note_count": _count_note_timeline(report),
+        "note_bodies_sha256": _note_hashes(report),
+        "note_bodies_excluded_from_prompt": True,
+    }
     if len(evidence_json) > MAX_EVIDENCE_CHARS:
         evidence_json = evidence_json[:MAX_EVIDENCE_CHARS] + "…[truncated]"
     model = getattr(settings, "ai_summary_model", "gpt-4o-mini")
@@ -101,7 +140,9 @@ def summarize_with_provider(settings, report: dict) -> dict:
                          "Content-Type": "application/json"},
                 json={"model": model, "temperature": 0,
                       "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                                   {"role": "user", "content": "Evidence JSON:\n" + evidence_json}]},
+                                   {"role": "user", "content": "Evidence JSON:\n" + evidence_json
+                                    + "\nInvestigator notes digest (bodies withheld):\n"
+                                    + json.dumps(notes_digest, ensure_ascii=False)}]},
             )
     except httpx.HTTPError as exc:
         raise AiSummaryProviderError(f"AI provider request failed: {type(exc).__name__}") from exc
@@ -126,6 +167,8 @@ def summarize_with_provider(settings, report: dict) -> dict:
             "report_generated_at": report.get("generated_at"),
             "report_version": report.get("report_version"),
             "timeline_events_included": len(evidence["timeline"]),
+            "notes_excluded": notes_digest["note_count"],
+            "notes_sha256": notes_digest["note_bodies_sha256"],
             "truncated_for_context": len(json.dumps(evidence, ensure_ascii=False, default=str)) > MAX_EVIDENCE_CHARS,
         },
         "usage": body.get("usage") or {},

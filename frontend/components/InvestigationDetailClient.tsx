@@ -51,6 +51,18 @@ function hasReport(r: Report | Record<string, never>): r is Report {
   return typeof r === "object" && r !== null && "summary" in r;
 }
 
+// Layer-12 guard: a stored AI summary is only valid for the exact report snapshot
+// it was generated from. If the deterministic report was regenerated afterwards
+// (or notes were added since), surface the summary as stale rather than live.
+function aiSummaryStale(ai: AiSummary, report: Report | Record<string, never>): boolean {
+  const refs = ai.evidence_refs as { report_generated_at?: string; notes_excluded?: number } | undefined;
+  if (!hasReport(report)) return false;
+  if (refs?.report_generated_at && refs.report_generated_at !== report.generated_at) return true;
+  const noteCount = (report.timeline ?? []).filter((e) => e.type === "note").length;
+  if (typeof refs?.notes_excluded === "number" && refs.notes_excluded !== noteCount) return true;
+  return false;
+}
+
 const TYPE_COLOR: Record<string, string> = {
   note: "text-accent", detection: "text-untrust", exposure: "text-degraded",
   output: "text-quarantined", certificate: "text-unknown", incident: "text-compromised",
@@ -300,6 +312,11 @@ export default function InvestigationDetailClient({ initial, timeline: initialTi
                 </span>
                 <span className="mono text-ink-faint">model {aiSummary.model}</span>
                 <span className="text-ink-faint">{fmtDate(aiSummary.generated_at)}</span>
+                {aiSummaryStale(aiSummary, report) ? (
+                  <span className="rounded border border-untrust/40 bg-untrust/10 px-1.5 py-0.5 font-semibold text-untrust">
+                    stale — report/notes changed after this summary; regenerate
+                  </span>
+                ) : null}
               </div>
               <pre className="mono whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-[11px] leading-relaxed text-ink-dim">
                 {aiSummary.summary}
