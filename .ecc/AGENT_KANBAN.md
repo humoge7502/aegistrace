@@ -61,3 +61,12 @@ _Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent
 - PR: https://github.com/humoge7502/aegistrace/pull/11 — **MERGED** into `main` (`0170a19`).
 - CI: run `53301530909` on `0170a19` — **7/7 green** (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan).
 - Remaining: AG-005 OTel ingestion (deferred), passkey/SAML/SCIM console UI (deferred), external blockers 007/008/live IdP/production validation. **No new release tag created** (existing `v0.11.0` untouched).
+
+## 2027-01-02 evening — deferred items + fixes
+
+- **Docs sync** (`84de209`): README/ROADMAP/SECURITY/ENTERPRISE_GUIDE/API_REFERENCE/DATA_RETENTION/INTEGRATIONS now reflect v0.11.0 identity features (passkeys, SAML, SCIM, signer modes, retention tables, OTLP).
+- **Console passkeys UI** (`8d80e13`): login "Passkey" tab (WebAuthn assertion), AdminClient "My security · passkeys" (enrol/list/remove) + "Identity providers (status)" panel; `/api/webauthn` Next route with httpOnly cookie session; `lib/webauthn.ts` browser helpers.
+- **OTLP GenAI span ingestion** (`0b79275`): `backend/app/collect/otlp.py` + `POST /api/v1/ingest/otlp/v1/traces` (opt-in `AEGISTRACE_OTEL_INGEST_ENABLED`), maps GenAI/MCP/tool/retrieval spans to one execution per trace, hashed content attrs, bounded; 4 tests.
+- **Validation**: full backend suite 232 passed / 3 skipped; TS 21 pass; frontend lint+build green; AttackBench + DetectionBench re-run; compose PG16+backend healthy (`/readyz` ok).
+- **Fix** (`5713011`): LoginForm passkey tab rendered unconditionally to remove post-hydration re-render that broke e2e login tab click; WebAuthn support checked on submit.
+- **CI**: `53308621164` (e9ec7d4) failed only `e2e` (hydration timing) → fixed; re-run on `5713011`.

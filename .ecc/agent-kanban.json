@@ -1,7 +1,7 @@
 {
   "project": "AegisTrace",
   "version": "0.11.0",
-  "updated_at": "2027-01-02T18:40:00+05:30",
+  "updated_at": "2027-01-02T19:55:00+05:30",
   "integrator": "coordinator",
   "columns": [
     "backlog",
@@ -301,6 +301,27 @@
       "P-001/AG-009 console UI for passkeys/SAML/SCIM (deferred)",
       "AG-006 duplicate AI disclaimer (cosmetic)",
       "External blockers: card 007 live provider creds, card 008 external pen test/SOC2/ISO, live IdP/hardware validation, production deploy/customer validation"
-    ]
+    ],
+    "followup_session": {
+      "date": "2027-01-02 evening",
+      "work": [
+        "docs sync (84de209): README/ROADMAP/SECURITY/ENTERPRISE_GUIDE/API_REFERENCE/DATA_RETENTION/INTEGRATIONS",
+        "console passkey sign-in + enrolment/management + identity-provider status panel (8d80e13)",
+        "OTLP/HTTP JSON GenAI/MCP/tool/retrieval span ingestion at POST /api/v1/ingest/otlp/v1/spans? -> /api/v1/ingest/otlp/v1/traces (0b79275) opt-in AEGISTRACE_OTEL_INGEST_ENABLED",
+        "AttackBench + DetectionBench re-run (all scenarios detected, benign OK)",
+        "Docker Compose build + up: PG16 + backend healthy (/readyz ok, version 0.11.0); frontend port 3000 occupied locally (not repo defect); torn down",
+        "fix console login hydration regression (5713011) so e2e tab click is reliable"
+      ],
+      "commits": [
+        "84de209",
+        "8d80e13",
+        "0b79275",
+        "147e463",
+        "e9ec7d4",
+        "5713011"
+      ],
+      "ci": "run 53310054716 on 5713011 (in progress at record time); previous 53308621164 on e9ec7d4 failed only e2e due to LoginForm hydration re-render (fixed in 5713011)",
+      "note": "gh CLI OAuth token expired mid-session then recovered via GH_TOKEN; branch feature/console-passkeys-otel was fast-forwarded into main, so no separate PR could be created (no commits between)"
+    }
   }
 }

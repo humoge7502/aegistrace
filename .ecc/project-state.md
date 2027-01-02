@@ -88,3 +88,10 @@ _Updated: 2027-01-01 (v0.10.0, team-orchestration pass 1) · Coordinator: primar
 - **Deliverables**: `docs/audit/*` (15 files: baseline, 4 gap analyses, plan, final audit, remediation, security validation, red-team results, performance, production readiness, competitive analysis, known limitations, release checklist).
 - **Open/deferred**: OTel GenAI span ingestion (AG-005/P-002); passkey/SAML/SCIM console UI (P-001/AG-009); duplicate AI disclaimer (AG-006, cosmetic).
 - **External blockers (unchanged)**: card 007 live provider credentials; card 008 independent pen test / SOC 2 / ISO; live IdP/hardware authenticator validation; production deployment & customer validation. No release tag created in this cycle (existing `v0.11.0` untouched).
+
+## 2027-01-02 evening session
+
+- Commits on `main`: `84de209` (docs sync), `8d80e13` (console passkeys UI), `0b79275` (OTLP GenAI span ingestion), `147e463` (audit plan statuses), `e9ec7d4` (compose validation + benchmarks docs), `5713011` (login hydration fix).
+- Tests: backend 232 passed / 3 skipped (`test_otlp_ingest.py` 4 new); TS 21 pass / 1 skipped; frontend lint + build green; AttackBench/DetectionBench re-run (all detected); compose PG16 + backend healthy.
+- CI: `53308621164` (e9ec7d4) 6/7 green, e2e failed on hydration re-render → fixed `5713011`, re-run pending (`53310054716`).
+- Remaining open: external blockers (card 007 live creds, card 008 pen test/cert, live IdP/hardware, production deploy/customer validation); deferred: cloud KMS adapters, SAML/SCIM config UI (status panel shipped), duplicate AI disclaimer.
