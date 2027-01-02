@@ -78,3 +78,13 @@ _Updated: 2027-01-01 (v0.10.0, team-orchestration pass 1) · Coordinator: primar
 - Release: `8f5b717` (feat), `90811b5` (version/docs/SBOM), `c0e38d7` (signed manifest); tag `v0.11.0`; GitHub Release https://github.com/humoge7502/aegistrace/releases/tag/v0.11.0; CI `53203652943` 7/7 green.
 - Dependencies added: `webauthn>=3.1`, `signxml>=5.6` (backend).
 - Remaining: blocked cards 007 (live provider keys), 008 (external auditor); deferred product work: console passkey enrolment UI, SCIM group→RBAC mapping, cloud KMS/HSM/Sigstore SDK adapters (adapter boundary shipped).
+
+## 2027-01-02 — Master Audit Cycle (PR #11)
+
+- **Branch/PR**: `fix/sdk-failure-telemetry` → PR #11 (merged, merge commit `0170a19`).
+- **Commits**: `15e4751` (SDK failure telemetry), `d15e291` (retention prune, SCIM last-admin guard, golden vectors, Stage A docs), `4e08943` (SDK version sync 0.11.0, env-gated live tests), `cd85100` (Stage E–G deliverables + perf re-run).
+- **Tests**: full backend `227 passed, 3 skipped` (+15 `test_otel.py` separately with default plugins = 242 passing); SDK failure telemetry + integrations 19 passed; TS SDK 21 pass/0 fail/1 skipped; ruff/bandit/secret scan clean; perf benchmark 189.6 ev/s.
+- **CI**: run `53301530909` on `0170a19` **7/7 green**.
+- **Deliverables**: `docs/audit/*` (15 files: baseline, 4 gap analyses, plan, final audit, remediation, security validation, red-team results, performance, production readiness, competitive analysis, known limitations, release checklist).
+- **Open/deferred**: OTel GenAI span ingestion (AG-005/P-002); passkey/SAML/SCIM console UI (P-001/AG-009); duplicate AI disclaimer (AG-006, cosmetic).
+- **External blockers (unchanged)**: card 007 live provider credentials; card 008 independent pen test / SOC 2 / ISO; live IdP/hardware authenticator validation; production deployment & customer validation. No release tag created in this cycle (existing `v0.11.0` untouched).

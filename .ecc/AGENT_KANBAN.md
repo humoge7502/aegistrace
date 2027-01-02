@@ -47,3 +47,17 @@ _Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent
 - **Concurrent session collision**: another session committed the console design pass onto the team branch (`9d396ea`, identical to `main`'s `c1c9a2c`) while agents ran; rebase dropped the duplicate cleanly. Lesson: `git fetch` + rebase immediately before merge when sessions share a worktree.
 - Temp artefacts from agents (`.bench-out/`, `.hermes-tmp.*`, per-run raw results) cleaned before commit.
 - Reusable skill candidates: (1) pre-add shared config fields at dispatch; (2) contract + result handoff files with explicit merge gates; (3) rebase-before-merge rule for shared worktrees; (4) "PostgreSQL dual-backend validation gate" (pass 0).
+
+## 2027-01-02 — Master Audit Cycle (PR #11 merged, CI 7/7 green)
+
+- Stage A baseline + gap analyses: `docs/audit/{BASELINE,ARCHITECTURE_GAP_ANALYSIS,SECURITY_GAP_ANALYSIS,TESTING_GAP_ANALYSIS,PRODUCT_GAP_ANALYSIS,MASTER_EXECUTION_PLAN}.md`
+- Stage B fixes (branch `fix/sdk-failure-telemetry`, commits `15e4751`, `d15e291`):
+  - **AG-001 (high)** SDK wrappers record failed model/tool calls (`_failures.py::record_failure`, `error_type`+`error_hash`, re-raise unchanged) — 6 tests.
+  - **SEC-001** retention prunes expired `WebAuthnChallenge`/`SamlState` rows — test extended.
+  - **SEC-002** SCIM last-active-admin guard (422 `scimType: mutability`) — new test.
+  - **T-001** cross-language golden vectors (`tests/golden/canonical_vectors.json`, Python + TS tests).
+- Stage C (`4e08943`): SDK versions synced to 0.11.0; env-gated `test_live_providers.py` (3 skipped w/o creds).
+- Stage E–G deliverables: 12 `docs/audit/*` files + perf re-run (`docs/benchmarks/perf-results.json`).
+- PR: https://github.com/humoge7502/aegistrace/pull/11 — **MERGED** into `main` (`0170a19`).
+- CI: run `53301530909` on `0170a19` — **7/7 green** (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan).
+- Remaining: AG-005 OTel ingestion (deferred), passkey/SAML/SCIM console UI (deferred), external blockers 007/008/live IdP/production validation. **No new release tag created** (existing `v0.11.0` untouched).
