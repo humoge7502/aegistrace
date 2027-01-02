@@ -33,8 +33,27 @@ def investigation_dict(inv: models.Investigation, notes: list[models.Investigati
     }
     if include_report:
         d["report"] = inv.report or {}
-        d["ai_summary"] = inv.ai_summary
+        ai_summary = inv.ai_summary
+        if ai_summary:
+            ai_summary = dict(ai_summary)
+            stored_at = (ai_summary.get("evidence_refs") or {}).get("report_generated_at")
+            current_at = (inv.report or {}).get("generated_at")
+            if ai_summary.get("stale") is True or (
+                stored_at and current_at and stored_at != current_at
+            ):
+                ai_summary["stale"] = True
+        d["ai_summary"] = ai_summary
     return d
+
+
+def mark_ai_summary_stale(inv: models.Investigation) -> None:
+    """Flag an existing AI summary stale after the evidence or deterministic report changed."""
+    ai = getattr(inv, "ai_summary", None)
+    if not ai or ai.get("stale") is True:
+        return
+    updated = dict(ai)
+    updated["stale"] = True
+    inv.ai_summary = updated
 
 
 def create_investigation(session: Session, tenant_id: uuid.UUID, *, title: str, description: str,
@@ -56,6 +75,7 @@ def add_note(session: Session, tenant_id: uuid.UUID, inv: models.Investigation,
     note = models.InvestigationNote(tenant_id=tenant_id, investigation_id=inv.id,
                                     author=author, body=body)
     session.add(note)
+    mark_ai_summary_stale(inv)
     inv.updated_at = models.utcnow()
     session.flush()
     return note
@@ -155,6 +175,7 @@ def build_report(session: Session, tenant_id: uuid.UUID, inv: models.Investigati
             "A compromised client host can withhold or fabricate telemetry (see docs/security/threat-model.md).",
         ],
     }
+    mark_ai_summary_stale(inv)
     inv.report = report
     inv.updated_at = models.utcnow()
     session.flush()

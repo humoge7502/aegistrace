@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     ai_summary_api_key: str | None = None
     ai_summary_model: str = "gpt-4o-mini"
     ai_summary_timeout_seconds: float = 20.0
+    ai_summary_rate_per_minute: int = 12  # per tenant; caps paid outbound AI-summary calls
 
     # --- CORS ---
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]

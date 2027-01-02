@@ -108,6 +108,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.rate_limit_backend = settings.rate_limit_backend
     app.state.rate_limit_per_minute = settings.rate_limit_per_minute
     app.state.login_limiter = RateLimiter(settings.login_rate_limit_per_minute)
+    app.state.ai_summary_limiter = RateLimiter(settings.ai_summary_rate_per_minute)
     app.state.oidc_cache = {}
     app.state.signer_cache = {}
     app.state.tenant_names = tenant_names

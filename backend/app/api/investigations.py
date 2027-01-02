@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.api.common import MUTATE_ROLES, READ_ROLES, audit_record
-from backend.app.api.deps import get_auth, get_db, require_role, tenant_uuid
+from backend.app.api.deps import ai_summary_rate_ok, get_auth, get_db, require_role, tenant_uuid
 from backend.app.collect.schemas import (
     InvestigationCreateIn,
     InvestigationNoteIn,
@@ -110,6 +110,8 @@ def update_investigation(ident: str, body: InvestigationUpdateIn, db: Session = 
     if body.description is not None:
         inv.description = body.description
         changes["description"] = "updated"
+    if changes:
+        inv_service.mark_ai_summary_stale(inv)
     inv.updated_at = models.utcnow()
     audit_record(db, auth, "investigation.update", "investigation", str(inv.id), changes)
     db.flush()
@@ -162,8 +164,13 @@ def ai_summary(ident: str, request: Request, db: Session = Depends(get_db),
     evidence. Only the tenant's own report view is sent to the model."""
     require_role(auth, allowed=MUTATE_ROLES)
     tenant_id = tenant_uuid(auth)
+    if not ai_summary_rate_ok(request, str(tenant_id)):
+        raise HTTPException(status_code=429,
+                            detail="AI summary rate limit exceeded; try again shortly")
     inv = _get_inv(db, tenant_id, ident)
-    report = inv.report or inv_service.build_report(db, tenant_id, inv)
+    # Always summarise the current evidence: never reuse a cached report snapshot (Layer-12
+    # stale-context bug — notes/detections added after a report was stored were invisible).
+    report = inv_service.build_report(db, tenant_id, inv)
     try:
         result = inv_ai.summarize_with_provider(request.app.state.settings, report)
     except inv_ai.AiSummaryNotConfigured as exc:
