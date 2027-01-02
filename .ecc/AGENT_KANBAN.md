@@ -70,3 +70,4 @@ _Updated: 2027-01-02 02:40 IST (v0.10.1 — Startup Lifecycle Audit: independent
 - **Validation**: full backend suite 232 passed / 3 skipped; TS 21 pass; frontend lint+build green; AttackBench + DetectionBench re-run; compose PG16+backend healthy (`/readyz` ok).
 - **Fix** (`5713011`): LoginForm passkey tab rendered unconditionally to remove post-hydration re-render that broke e2e login tab click; WebAuthn support checked on submit.
 - **CI**: `53308621164` (e9ec7d4) failed only `e2e` (hydration timing) → fixed; re-run on `5713011`.
+- **CI**: run 53311112851 on 3edd3a5 **7/7 green** (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan).

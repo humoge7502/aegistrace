@@ -318,9 +318,11 @@
         "0b79275",
         "147e463",
         "e9ec7d4",
-        "5713011"
+        "5713011",
+        "5ff075c",
+        "3edd3a5"
       ],
-      "ci": "run 53310054716 on 5713011 (in progress at record time); previous 53308621164 on e9ec7d4 failed only e2e due to LoginForm hydration re-render (fixed in 5713011)",
+      "ci": "GREEN 53311112851 on 3edd3a5: 7/7 (backend, postgres, e2e, frontend, sdk-ts, dependency-audit, container-scan). Earlier 53310565750 on 5ff075c green; 53308621164 on e9ec7d4 failed only e2e (hydration race -> fixed in 5713011 + e2e wait 3edd3a5)",
       "note": "gh CLI OAuth token expired mid-session then recovered via GH_TOKEN; branch feature/console-passkeys-otel was fast-forwarded into main, so no separate PR could be created (no commits between)"
     }
   }
