@@ -11,6 +11,7 @@ import functools
 import threading
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
@@ -40,7 +41,11 @@ def instrument(client, deployment: str | None = None) -> None:
             meta["message_count"] = len(messages)
         if deployment:
             meta["deployment"] = deployment
-        result = original(*args, **kwargs)
+        try:
+            result = original(*args, **kwargs)
+        except Exception as exc:
+            record_failure(run, "model", f"azure/{model}", meta, exc)
+            raise
         usage = getattr(result, "usage", None)
         if usage is not None:
             meta["usage"] = {"prompt_tokens": getattr(usage, "prompt_tokens", None),

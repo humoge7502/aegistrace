@@ -17,6 +17,7 @@ import inspect
 import threading
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
@@ -61,7 +62,11 @@ def instrument(model, model_name: str | None = None) -> None:
             if run is None:
                 return original(*args, **kwargs)
             meta = _meta(args, kwargs)
-            result = original(*args, **kwargs)
+            try:
+                result = original(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"google/{name}", meta, exc)
+                raise
             _usage_meta(meta, result)
             if not run.finished:
                 run.record_step("model", f"google/{name}", meta=meta)
@@ -79,7 +84,11 @@ def instrument(model, model_name: str | None = None) -> None:
             if run is None:
                 return await original_async(*args, **kwargs)
             meta = _meta(args, kwargs)
-            result = await original_async(*args, **kwargs)
+            try:
+                result = await original_async(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"google/{name}", meta, exc)
+                raise
             _usage_meta(meta, result)
             if not run.finished:
                 run.record_step("model", f"google/{name}", meta=meta)
@@ -98,7 +107,11 @@ def _wrap_genai(parent, attr: str, original, model_name: str):
             target_model = kwargs.get("model") or model_name
             meta = {"provider": "google",
                     "prompt_hash": hash_content(kwargs.get("contents", args[0] if args else None))}
-            result = await original(*args, **kwargs)
+            try:
+                result = await original(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"google/{str(target_model).split('/')[-1]}", meta, exc)
+                raise
             _usage_meta(meta, result)
             if not run.finished:
                 run.record_step("model", f"google/{str(target_model).split('/')[-1]}", meta=meta)
@@ -115,7 +128,11 @@ def _wrap_genai(parent, attr: str, original, model_name: str):
         target_model = kwargs.get("model") or model_name
         meta = {"provider": "google",
                 "prompt_hash": hash_content(kwargs.get("contents", args[0] if args else None))}
-        result = original(*args, **kwargs)
+        try:
+            result = original(*args, **kwargs)
+        except Exception as exc:
+            record_failure(run, "model", f"google/{str(target_model).split('/')[-1]}", meta, exc)
+            raise
         _usage_meta(meta, result)
         if not run.finished:
             run.record_step("model", f"google/{str(target_model).split('/')[-1]}", meta=meta)

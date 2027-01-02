@@ -12,6 +12,7 @@ from __future__ import annotations
 import functools
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _originals: dict[int, object] = {}
@@ -27,7 +28,12 @@ def instrument_session(session, server: str) -> None:
     @functools.wraps(original)
     async def async_wrapper(name, arguments=None, **kwargs):
         run = current_run()
-        result = await original(name, arguments, **kwargs)
+        try:
+            result = await original(name, arguments, **kwargs)
+        except Exception as exc:
+            record_failure(run, "mcp", server,
+                           {"tool": name, "args_hash": hash_content(arguments or {})}, exc)
+            raise
         if run is not None and not run.finished:
             run.record_step("mcp", server, meta={
                 "tool": name,
@@ -38,7 +44,12 @@ def instrument_session(session, server: str) -> None:
     @functools.wraps(original)
     def sync_wrapper(name, arguments=None, **kwargs):
         run = current_run()
-        result = original(name, arguments, **kwargs)
+        try:
+            result = original(name, arguments, **kwargs)
+        except Exception as exc:
+            record_failure(run, "mcp", server,
+                           {"tool": name, "args_hash": hash_content(arguments or {})}, exc)
+            raise
         if run is not None and not run.finished:
             run.record_step("mcp", server, meta={
                 "tool": name,

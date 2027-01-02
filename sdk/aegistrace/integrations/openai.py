@@ -17,6 +17,7 @@ import inspect
 import threading
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
@@ -65,7 +66,11 @@ def instrument(client) -> None:
             if run is None:
                 return await original(*args, **kwargs)
             model, meta = _build_meta(kwargs)
-            result = await original(*args, **kwargs)
+            try:
+                result = await original(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"openai/{model}", meta, exc)
+                raise
             _finish_meta(result, meta)
             if not run.finished:
                 run.record_step("model", f"openai/{model}", meta=meta)
@@ -80,7 +85,11 @@ def instrument(client) -> None:
         if run is None:
             return original(*args, **kwargs)
         model, meta = _build_meta(kwargs)
-        result = original(*args, **kwargs)
+        try:
+            result = original(*args, **kwargs)
+        except Exception as exc:
+            record_failure(run, "model", f"openai/{model}", meta, exc)
+            raise
         _finish_meta(result, meta)
         if run is not None and not run.finished:
             run.record_step("model", f"openai/{model}", meta=meta)

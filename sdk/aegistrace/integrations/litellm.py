@@ -11,6 +11,7 @@ import functools
 import inspect
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _originals: dict[int, dict[str, object]] = {}
@@ -46,7 +47,11 @@ def instrument(module=None) -> None:
                     "prompt_hash": hash_content(kwargs.get("messages", kwargs.get("prompt")))}
             if kwargs.get("stream"):
                 meta["stream"] = True
-            result = completion(*args, **kwargs)
+            try:
+                result = completion(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"litellm/{model}", meta, exc)
+                raise
             _usage(meta, result)
             if not run.finished:
                 run.record_step("model", f"litellm/{model}", meta=meta)
@@ -67,7 +72,11 @@ def instrument(module=None) -> None:
                     "prompt_hash": hash_content(kwargs.get("messages", kwargs.get("prompt")))}
             if kwargs.get("stream"):
                 meta["stream"] = True
-            result = await acompletion(*args, **kwargs)
+            try:
+                result = await acompletion(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"litellm/{model}", meta, exc)
+                raise
             _usage(meta, result)
             if not run.finished:
                 run.record_step("model", f"litellm/{model}", meta=meta)

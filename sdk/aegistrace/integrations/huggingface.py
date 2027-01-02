@@ -10,6 +10,7 @@ import functools
 import threading
 
 from aegistrace.context import current_run
+from aegistrace.integrations._failures import record_failure
 from aegistrace.redaction import hash_content
 
 _lock = threading.Lock()
@@ -37,7 +38,11 @@ def instrument(client, model: str | None = None) -> None:
             if run is None:
                 return original(*args, **kwargs)
             meta = {"provider": "huggingface", "prompt_hash": hash_content(prompt_builder(args, kwargs))}
-            result = original(*args, **kwargs)
+            try:
+                result = original(*args, **kwargs)
+            except Exception as exc:
+                record_failure(run, "model", f"hf/{target_builder(kwargs)}", meta, exc)
+                raise
             usage = getattr(result, "usage", None)
             if usage is not None:
                 meta["usage"] = {
