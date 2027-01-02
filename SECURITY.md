@@ -110,10 +110,11 @@ denial-of-service by sheer bandwidth.
 8. The optional AI investigation summary calls an operator-configured model provider; its
    output is interpretation, can be wrong, and is never treated as evidence (stored beside
    the deterministic report with a disclaimer).
-9. OIDC SSO is verified against a local stub IdP only; run it against your real IdP before
-   relying on it. No SAML, SCIM or WebAuthn/passkeys (TOTP MFA exists). OIDC logins are not
-   challenged for a local TOTP (the IdP owns federated MFA). The per-IP login limiter is
-   in-process unless `AEGISTRACE_RATE_LIMIT_BACKEND=db`.
+9. OIDC SSO, SAML 2.0 SP, SCIM 2.0 and WebAuthn/passkeys (v0.11.0) are verified against local
+   stubs / a software authenticator only; run them against your real IdP / hardware
+   authenticator before relying on them. OIDC/SAML logins are not challenged for a local
+   TOTP (the IdP owns federated MFA). The per-IP login limiter is in-process unless
+   `AEGISTRACE_RATE_LIMIT_BACKEND=db`. WebAuthn/SAML/SCIM have no console UI yet (API-only).
 11. TOTP secrets are encrypted at rest with AES-256-GCM (`enc:v1:...`; recovery codes are hashed) using `AEGISTRACE_TOTP_ENCRYPTION_KEY` or a generated dev fallback key file `totp.key` next to the signing key. Without a configured env/KMS key, host compromise exposes the fallback key. TOTP replay within the accepted window is rejected via `totp_last_used_step`; admin reset-MFA exists (`user.mfa_reset`). Concurrent chain appends serialise via a transaction-scoped PostgreSQL advisory lock (or SQLite WAL write lock) — verified on PostgreSQL 16 and SQLite under concurrent load. The concurrent-ingest probe (2,400 events) found and verified the fix for a chain-corruption race present before v0.6.
 10. Console users and roles are tenant-wide; there is no per-project/per-environment
     authorization scope, and user emails are globally unique across tenants.

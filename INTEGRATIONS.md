@@ -91,7 +91,13 @@ packages):
 
 ## What is NOT integrated (honest gaps)
 
-- No live provider smoke tests have been executed in this repo (no credentials).
+- No live provider smoke tests have been executed in this repo (no credentials). An
+  environment-gated suite (`backend/tests/test_live_providers.py`) exists: it exercises
+  OpenAI / Anthropic / Gemini when `AEGISTRACE_LIVE_OPENAI_KEY`, `AEGISTRACE_LIVE_ANTHROPIC_KEY`
+  or `AEGISTRACE_LIVE_GEMINI_KEY` are set and skips cleanly otherwise (`pytest -q -rs`).
+- SDK wrappers now record **failed** model/tool calls as observed steps (`error_type` +
+  SHA-256 of the message, `failed: true`; message never stored) and re-raise the original
+  exception unchanged (`sdk/aegistrace/integrations/_failures.py`).
 - The TypeScript SDK's provider examples are patterns only (not run against provider
   SDKs); the TS SDK core itself is verified against a live local backend.
 - OpenAI Realtime / Assistants API, Bedrock `converse_stream` full event stream, and

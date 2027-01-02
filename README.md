@@ -159,29 +159,25 @@ Postgres / Docker: see `DEPLOYMENT.md`. Configuration: `.env.example`.
 - Commercial: `PRODUCT_STRATEGY.md` · `ENTERPRISE_GUIDE.md` · `COMMERCIAL_EDITION.md` · `docs/business/` · `docs/compliance/`
 - Status: `docs/reports/V0.10-REPORT.md` · `docs/reports/V0.9-REPORT.md` · `docs/agent-state/IMPLEMENTATION-INVENTORY.md`
 
-## Honest status (v0.10.0)
+## Honest status (v0.11.0)
 
-**Verified in this repository:** **199 backend tests passing on SQLite** (187 v0.9.3 + 12
-OpenTelemetry tests) and on **PostgreSQL 16** (full suite, local Docker; 1 SQLite-only
-backup test skipped), TOTP at-rest encryption + SDK integration tests (v0.9.3), AttackBench
-14/14 + 3 benign controls, DetectionBench 14/14 + 4 benign controls, migration upgrade from
-v0.1 with zero drift, ruff / bandit (medium+) / secret scan clean, SBOM 0.10.0, offline
-bundle/DSSE verification via CLI, Python SDK + TypeScript SDK tests (20/20: 19 unit + 1 live
-skipped), frontend lint + production build, Playwright E2E against the live stack (34/34,
-v0.9.1/v0.9.3), **PostgreSQL PITR drill** (`scripts/pg_pitr_drill.py`, manifest ok=true;
-agent run + independent re-run) and **co-located PostgreSQL probe** (2,400 events, 0 errors,
-chains valid for two pool configs — 83–86 ev/s, a consistency signal, not a capacity
-benchmark). Full v0.10 specifics: `docs/reports/V0.10-REPORT.md`; v0.9.3:
-`docs/reports/V0.9-REPORT.md`; v0.8: `docs/reports/V0.8-REPORT.md`.
+**Verified in this repository:** **242 backend tests passing** on SQLite (227 core incl.
+v0.11.0 WebAuthn/SAML/SCIM/signer/retention/golden-vector/failure-telemetry tests; 15
+OpenTelemetry tests; 3 live-provider tests skip without credentials) and PostgreSQL 16 in CI,
+TOTP at-rest encryption, SDK failure telemetry + 12 integrations (stub-verified), migration
+upgrade with zero drift, ruff / bandit (medium+) / secret scan clean, SBOM 0.11.0, offline
+bundle/DSSE verification via CLI, Python + TypeScript SDK tests (TS 21 pass / 1 skipped; Python
++ TS cross-language golden canonical/hash vectors), frontend lint + production build, Playwright
+E2E 34/34 against the compose stack (CI), PostgreSQL PITR drill (manifest ok=true) and
+co-located PostgreSQL probe (2,400 events, 0 errors, chains valid; probe, not capacity).
 
-**Not verified / not present:** OIDC against a real IdP (local stub only), live provider API
-calls (stub-verified only), tuned capacity-grade PostgreSQL benchmark (co-located probe is
-same-VM Docker Desktop, single uvicorn worker), production PITR on durable/off-host WAL
-archive or managed PG (local single-node drill only), WebAuthn/passkeys, SAML/SCIM, pluggable
-KMS/HSM/Sigstore signer, independent penetration test or certification, host-level TEE
-attestation, production deployment. CI workflows for these gates are written; this pass was
-committed locally — push/CI run is pending.
-See `docs/reports/V0.10-REPORT.md` §5 for the complete open list.
+**Not verified / not present:** OIDC/SAML against a live IdP, WebAuthn against real hardware
+authenticators, live provider API calls (stub-verified only; env-gated `test_live_providers.py`
+skips without credentials), tuned capacity-grade PostgreSQL benchmark, production PITR on
+durable/off-host WAL archive, cloud KMS/HSM/Sigstore signer adapters (boundary only), independent
+penetration test or certification, host-level TEE attestation, production deployment, console
+UI for passkey/SAML/SCIM, OTel GenAI span ingestion, customer validation. Full audit specifics:
+`docs/audit/` (baseline, gap analyses, final audit, known limitations).
 
 ## License
 

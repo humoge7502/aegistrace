@@ -19,6 +19,11 @@
   front of the per-tenant hash chain, and advances the tenant floor anchor
   (`event_chain_floor_seq`, `event_chain_floor_hash`) so the retained suffix remains
   verifiable. It records an audit row (`retention.enforced`) with the cutoff and count.
+- **Derived identity artefacts**: expired `oidc_states` rows, expired `webauthn_challenges`
+  rows (5-minute TTL) and expired `saml_states` rows (request ids + 24 h assertion-replay
+  markers), plus console sessions expired more than 30 days ago, are removed by the retention
+  job (`expired_oidc_states`, `expired_webauthn_challenges`, `expired_saml_states` in the
+  response). Live rows are preserved. `user_passkeys` credentials are not auto-pruned.
 - Derived records (executions, outputs, certificates, decisions, detections) are **not**
   deleted by retention: evidence integrity for investigations outranks storage savings.
 - Run: `POST /api/v1/admin/retention/run?dry_run=true` first (reports candidate counts

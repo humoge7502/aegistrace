@@ -25,12 +25,12 @@ key rotation) — no feature is artificially removed.
 - API keys per tenant (SHA-256 hashed, prefix shown). Roles: admin, operator, agent
   (ingest-only), viewer. Keys support expiry, rotation (old revoked, link recorded) and
   revocation; the last active admin key cannot be revoked.
-- **SSO/OIDC is implemented in v0.4 (Enterprise plan)** — authorization-code + PKCE against
-  your OIDC IdP, JIT provisioning, optional email-domain allow-list. It has been tested
-  against a local stub IdP only, not a live provider; SAML/SCIM/MFA are not implemented.
-  Console users (email + password) are available on all plans. Human access today
-  is via API-key login in the console. If SSO is a hard requirement for your pilot, plan
-  for a reverse-proxy auth gateway or wait for the roadmap item (`SECURITY_ROADMAP.md`).
+- **SSO is implemented (Enterprise plan)** — OIDC (authorization-code + PKCE), SAML 2.0 SP
+  (signed Response verification via `signxml`) and SCIM 2.0 provisioning (`/scim/v2/Users` +
+  `/Groups`). TOTP MFA, WebAuthn/passkeys and SAML/SCIM/MFA are implemented in v0.11.0;
+  they have been tested against local stub IdPs / a software authenticator only, not live
+  providers. Console users (email + password, or passkey sign-in) are available on all plans.
+  Passkey enrolment and SAML/SCIM status are API-only for now (no console UI yet).
 
 ## 4. Data protection
 
@@ -89,9 +89,11 @@ key rotation) — no feature is artificially removed.
 
 ## 8. Known enterprise gaps (plan around them)
 
-- SSO is OIDC only (no SAML/SCIM yet; TOTP MFA is available for password logins) and has
-  been tested against a stub IdP, not a live provider. Console users exist, so approvals from session users bind to the user id; API-key
-  admins still exist as a break-glass path. Roles are tenant-wide (no project-level scopes).
+- SSO (OIDC + SAML 2.0 SP + SCIM 2.0), TOTP MFA, and WebAuthn/passkeys exist (v0.11.0) and
+  are tested against local stubs / a software authenticator, not live IdPs or hardware
+  authenticators; passkey/SAML/SCIM configuration has no console UI yet. Console users exist,
+  so approvals from session users bind to the user id; API-key admins still exist as a
+  break-glass path. Roles are tenant-wide (no project-level scopes).
 - No HA topology or load-tested PostgreSQL numbers in this repo.
 - No independent audit/pen-test/SOC 2.
 - Host-level attestation (TEE) and Sigstore keyless signing are roadmap items.

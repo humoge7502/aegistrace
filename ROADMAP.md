@@ -1,10 +1,23 @@
 # AegisTrace Roadmap
 
-> **Current version: v0.10.0.** This roadmap is a statement of intent and known limits, not a
+> **Current version: v0.11.0.** This roadmap is a statement of intent and known limits, not a
 > commitment or a claim that unlisted work exists. Status is marked honestly: items under
 > *Near-term* and *Medium-term* are **planned / not implemented** unless explicitly noted.
 
-## Current capabilities (v0.9.2)
+## Shipped in v0.11.0 (2027-01-02) + audit cycle
+
+- **WebAuthn / passkeys** ✅ — registration/login options+verify, passkey list/delete, server-side single-use challenges, RP ID/origin verification, sign-counter replay guard. Stub/software-authenticator tested; **no console UI** yet; live hardware authenticators unverified.
+- **SAML 2.0 + SCIM 2.0** ✅ — SAML SP metadata, AuthnRequest redirect, ACS with `signxml` X.509 signature verification + replay-guard + Enterprise gating; SCIM `/Users` + `/Groups` with tenant scoping and last-active-admin guard. Stub-tested; live IdP unverified.
+- **Pluggable signer boundary** ✅ — `Signer` protocol, local / PEM-injected modes, `ExternalKeySigner` adapter boundary for KMS/HSM/Sigstore (no cloud KMS SDK bundled).
+- **Audit-cycle fixes** ✅ — SDK failure telemetry (failed model/tool calls recorded), retention prune of WebAuthn/SAML rows, cross-language golden canonical vectors, env-gated live provider tests (skip without creds), SDK version sync 0.11.0.
+- **Audit reports** — `docs/audit/*` (baseline, gap analyses, remediation, red-team self-assessment, performance, production readiness, known limitations).
+
+## Near-term — next (planned, not implemented)
+
+- **Console UI for WebAuthn/SAML/SCIM** — passkey enrolment/sign-in and SSO/SCIM status in the console.
+- **OTel GenAI span ingestion** — optional OTLP trace receiver mapped to provenance events (today export-only).
+- **Pluggable signer cloud adapters** — shipped adapters for AWS KMS / GCP KMS / PKCS#11 HSM / Sigstore keyless over the existing `ExternalKeySigner` boundary.
+- **Capacity-grade PostgreSQL benchmark** — bare-metal/co-located Linux, multi-worker uvicorn, realistic event mix, published p50/p95/p99 separating load probe from capacity claim.
 
 Implemented, tested in this repository, and honest about what "tested" means:
 

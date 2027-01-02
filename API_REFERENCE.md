@@ -1,4 +1,4 @@
-# AegisTrace API Reference (v1, v0.9.0)
+# AegisTrace API Reference (v1, v0.11.0)
 
 Base URL: `http://<host>:8420`. All `/api/v1/*` endpoints (except `/keys/public`) require
 `X-API-Key: at_...` (or `Authorization: Bearer at_...`).
@@ -177,6 +177,30 @@ request, so role changes and disabling take effect immediately.
 | POST | `/api/v1/admin/retention/run` | admin | Query `dry_run=true\|false`. Prunes raw events older than tenant retention; advances chain floor anchor; audited. |
 | GET | `/api/v1/audit` | admin | Latest audit rows (hash-chained) `limit≤500`. |
 | GET | `/api/v1/overview` | read | Aggregated dashboard counts (SQL aggregates), open incidents, recent integrity events, open detections, recent detections. |
+
+## WebAuthn / passkeys, SAML 2.0, SCIM 2.0 (v0.11.0)
+
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/api/v1/auth/webauthn/config` | public | `{enabled, rp_id, rp_name, origin}`. |
+| POST | `/api/v1/auth/webauthn/register/options` | session user | Start passkey enrolment; returns creation options + single-use challenge (5 min TTL). |
+| POST | `/api/v1/auth/webauthn/register/verify` | session user | `{credential, name}` → stored `UserPasskey` (COSE public key, sign count, transports). Origin/RP ID/attestation verified; 400 on failure; 409 on duplicate. |
+| GET | `/api/v1/auth/webauthn/passkeys` | session user | List own passkeys. |
+| DELETE | `/api/v1/auth/webauthn/passkeys/{id}` | session user | Remove own passkey. |
+| POST | `/api/v1/auth/webauthn/login/options` | public | Optional `?email=` to restrict allowed credentials; returns request options + challenge. |
+| POST | `/api/v1/auth/webauthn/login/verify` | public | `{credential}` → `{session_token, user, ...}`; sign-counter regression and wrong origin rejected (401). |
+| GET | `/api/v1/auth/saml/config` | public | SAML enabled/provider summary. |
+| GET | `/api/v1/auth/saml/metadata` | public | SP metadata XML (`application/samlmetadata+xml`). |
+| GET | `/api/v1/auth/saml/start` | public | Optional `?relay_state=`; returns `{authorization_url, request_id}` (HTTP-Redirect deflated AuthnRequest). |
+| POST | `/api/v1/auth/saml/acs` | public | Form `SAMLResponse` (+ optional `RelayState`) → `{session_token, user, ...}`; `signxml` signature verification, Issuer/Audience/Destination/validity checks, single-use assertion replay guard, Enterprise gating. |
+| GET | `/scim/v2/ServiceProviderConfig` | public | SCIM capability discovery. |
+| GET/POST | `/scim/v2/Users` | admin (Enterprise + `AEGISTRACE_SCIM_ENABLED`) | `?filter=userName eq "..."`; POST provisions a user (201). |
+| GET/PATCH/DELETE | `/scim/v2/Users/{id}` | admin | PATCH active/displayName/userName/roles (RFC 7644 PatchOp); DELETE deactivates + revokes sessions; last-active-admin guard returns 422 `scimType: mutability`. |
+| GET/POST | `/scim/v2/Groups` | admin | Static group membership lists. |
+| GET/DELETE | `/scim/v2/Groups/{id}` | admin | Read/delete group. |
+
+Signing-key/pluggable signer env (not an endpoint): `AEGISTRACE_SIGNER_MODE=local|pem|external`
++ `AEGISTRACE_SIGNER_KEY_PEM` (see `OPERATIONS.md`).
 
 ## Operations endpoints
 
