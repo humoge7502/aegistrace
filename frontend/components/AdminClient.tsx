@@ -93,7 +93,7 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
   const [passkeyName, setPasskeyName] = useState("Security key");
   const [passkeyNote, setPasskeyNote] = useState<string | null>(null);
   const [passkeySupported, setPasskeySupported] = useState(false);
-  const [idp, setIdp] = useState<{ webauthn: boolean; saml: boolean; oidc: string | null; sp_entity_id: string | null; acs_url: string | null } | null>(null);
+  const [idp, setIdp] = useState<{ webauthn: boolean; saml: boolean; scim: boolean; oidc: string | null; sp_entity_id: string | null; acs_url: string | null } | null>(null);
 
   async function loadProviders() {
     setBusy(true); setError(null);
@@ -103,9 +103,11 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
         fetch("/api/v1/auth/saml/config", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
         fetch("/api/v1/auth/oidc/config", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
       ]);
+      const scim = Boolean((org as unknown as { identity_providers?: { scim_enabled?: boolean } }).identity_providers?.scim_enabled);
       setIdp({
         webauthn: Boolean(w.enabled),
         saml: Boolean(s.enabled),
+        scim,
         sp_entity_id: s.sp_entity_id ?? null,
         acs_url: s.acs_url ?? null,
         oidc: o.enabled ? (o.issuer ?? "configured") : null,
@@ -557,6 +559,10 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
                 <div className="microlabel">SAML 2.0 SP</div>
                 <div className={idp.saml ? "text-trust" : "text-ink-faint"}>{idp.saml ? "enabled" : "not configured"}</div>
                 {idp.saml && idp.acs_url ? <div className="mono mt-1 break-all text-[10px] text-ink-faint">ACS: {idp.acs_url}</div> : null}
+              </div>
+              <div className="rounded border border-hairline bg-surface-2 p-2">
+                <div className="microlabel">SCIM 2.0</div>
+                <div className={idp.scim ? "text-trust" : "text-ink-faint"}>{idp.scim ? "enabled" : "disabled"}</div>
               </div>
             </div>
           )}

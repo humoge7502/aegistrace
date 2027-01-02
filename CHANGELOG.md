@@ -8,6 +8,29 @@ Closes the remaining locally implementable backlog cards (002, 003, 005). Adds t
 runtime dependencies to the backend (`webauthn>=3.1`, `signxml>=5.6`) and one Alembic
 migration (`a1f2c3d4e5f6`).
 
+### Post-0.11.0 audit cycle (2027-01-02, unreleased commits on `main`)
+
+- **SDK failure telemetry** (`_failures.py`; all provider/tool wrappers): failed model/tool
+  calls now record an observed step (`error_type`, `error_hash`, `failed: true`; message
+  never stored) and re-raise unchanged.
+- **Retention**: expired `WebAuthnChallenge` + `SamlState` rows pruned (`expired_webauthn_challenges`,
+  `expired_saml_states`); live rows kept.
+- **SCIM last-active-admin guard** (422 `scimType: mutability`).
+- **Cross-language golden vectors** (`tests/golden/canonical_vectors.json`; Python + TS tests).
+- **OTLP/HTTP JSON GenAI span ingestion** — opt-in `POST /api/v1/ingest/otlp/v1/traces`
+  (`AEGISTRACE_OTEL_INGEST_ENABLED=true`); maps `gen_ai.*`/`mcp.*`/`gen_ai.tool.name`/
+  `retrieval.index` spans to provenance events; content-like attributes hashed only; bounded
+  (500 spans/request); 4 tests.
+- **Console passkeys UI** — login "Passkey" tab, AdminClient "My security · passkeys"
+  (enrol/list/remove), "Identity providers (status)" panel (WebAuthn/OIDC/SAML/SCIM),
+  `frontend/app/api/webauthn/route.ts`, `frontend/lib/webauthn.ts`.
+- **Offline verifier hardening** from fuzzing (`sdk/aegistrace/verify.py`): non-dict
+  attestation/events/execution/signer/tenant shapes rejected safely, never raise;
+  `backend/tests/test_verify_fuzz.py` (27 tests incl. 200 random mutations).
+- **Docs**: README/ROADMAP/SECURITY/ENTERPRISE_GUIDE/API_REFERENCE/DATA_RETENTION/INTEGRATIONS
+  synced to v0.11.0; `docs/audit/*` deliverables; AttackBench/DetectionBench refreshed.
+
+
 ### Added
 - **WebAuthn / passkeys (card 002)** — `backend/app/api/webauthn.py` + `UserPasskey` /
   `WebAuthnChallenge` models. Endpoints: `GET /api/v1/auth/webauthn/config`,

@@ -195,10 +195,17 @@ def verify_bundle(bundle: dict, public_pem=None) -> dict:
     computed = "sha256:" + hashlib.sha256(canonical_json(core)).hexdigest()
     checks["bundle_sha256_matches"] = computed == bundle.get("bundle_sha256")
 
-    att = bundle.get("attestation") or {}
-    stmt = att.get("statement") or {}
+    att = bundle.get("attestation")
+    if not isinstance(att, dict):
+        att = {}
+    stmt = att.get("statement")
+    if not isinstance(stmt, dict):
+        stmt = {}
     sig = att.get("signature") or ""
-    pem = public_pem or (bundle.get("signer") or {}).get("public_key_pem")
+    signer = bundle.get("signer")
+    if not isinstance(signer, dict):
+        signer = {}
+    pem = public_pem or signer.get("public_key_pem")
     if pem is None:
         checks["attestation_signature_valid"] = False
         errors.append("no public key available for the bundle attestation")
@@ -221,10 +228,15 @@ def verify_bundle(bundle: dict, public_pem=None) -> dict:
     subject = (((stmt.get("subject") or [{}])[0]).get("digest") or {}).get("sha256")
     checks["attestation_subject_matches_bundle"] = subject == computed.removeprefix("sha256:")
     predicate = stmt.get("predicate") or {}
-    checks["attestation_bundle_hash_matches"] = predicate.get("bundle_sha256") == computed
+    checks["attestation_bundle_hash_matches"] = (
+        isinstance(predicate, dict) and predicate.get("bundle_sha256") == computed)
 
-    tenant_id = (bundle.get("tenant") or {}).get("id")
-    events = bundle.get("events") or []
+    tenant = bundle.get("tenant")
+    tenant_id = tenant.get("id") if isinstance(tenant, dict) else None
+    events = bundle.get("events")
+    if not isinstance(events, list):
+        checks["events_shape_valid"] = False
+        events = []
     bad = 0
     for ev in events:
         if not isinstance(ev, dict) or ev.get("entry_hash") is None:
@@ -239,11 +251,16 @@ def verify_bundle(bundle: dict, public_pem=None) -> dict:
 
     cert = bundle.get("certificate")
     if isinstance(cert, dict):
-        cstmt = cert.get("statement") or {}
+        cstmt = cert.get("statement")
+        if not isinstance(cstmt, dict):
+            cstmt = {}
         csubj = (((cstmt.get("subject") or [{}])[0]).get("digest") or {}).get("sha256")
-        fp = ((bundle.get("execution") or {}).get("fingerprint") or "").removeprefix("sha256:")
+        execution = bundle.get("execution")
+        if not isinstance(execution, dict):
+            execution = {}
+        fp = (execution.get("fingerprint") or "").removeprefix("sha256:")
         checks["certificate_subject_matches_execution"] = bool(csubj) and csubj == fp
-        signer_key_id = (bundle.get("signer") or {}).get("key_id")
+        signer_key_id = signer.get("key_id")
         if cert.get("key_id") == signer_key_id and pem is not None:
             ok, reason = verify_signature(cstmt, cert.get("signature") or "", pem)
             checks["certificate_signature_valid"] = ok
@@ -253,13 +270,16 @@ def verify_bundle(bundle: dict, public_pem=None) -> dict:
             # signed by a different (possibly rotated) key: verify with that key supplied out-of-band
             checks["certificate_signature_valid"] = None
     valid = all(v is True for v in checks.values() if v is not None)
+    execution = bundle.get("execution")
+    if not isinstance(execution, dict):
+        execution = {}
     return {
         "valid": valid,
         "checks": checks,
         "errors": errors,
         "bundle_sha256": computed,
-        "execution_external_id": (bundle.get("execution") or {}).get("external_id"),
-        "trust_state": (bundle.get("execution") or {}).get("trust_state"),
+        "execution_external_id": execution.get("external_id"),
+        "trust_state": execution.get("trust_state"),
         "note": "Bundle validity proves AegisTrace signed this evidence; it does not prove a "
                 "compromised client host reported truthfully.",
     }

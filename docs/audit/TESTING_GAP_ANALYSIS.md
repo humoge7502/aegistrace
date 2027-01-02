@@ -36,7 +36,8 @@ _Date: 2027-01-02_
 ### T-004 (low) — No mutation/fuzz tests on evidence bundle & SAML parser
 
 - **Issue**: malformed XML / truncated bundles are partly covered (`test_evidence.py`, `test_saml_scim.py` rejection cases) but no property-based/fuzz test exists. Optional property test with `hypothesis` not in deps (would add a dev dep).
-- **Status**: OPEN — P2 (documented).
+- **Update (2027-01-02 evening)**: added `backend/tests/test_verify_fuzz.py` (27 tests, no new dependency): malformed certificates, DSSE envelopes, bundles, 200 random mutations of a valid bundle. Fuzzing found and fixed two real crash bugs in `sdk/aegistrace/verify.py` (non-dict `attestation`/`events` and non-dict `execution`/`signer`/`tenant`/`certificate` raised `AttributeError`). Verifier now rejects all malformed shapes safely (`valid: false`).
+- **Status**: CLOSED for verifier (SAML parser negative cases remain covered in `test_saml_scim.py`; no hypothesis dependency added).
 
 ### T-005 (low) — WebAuthn/SAML/SCIM and passkey UI untested in browser E2E
 

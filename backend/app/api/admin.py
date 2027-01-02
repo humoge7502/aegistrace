@@ -144,6 +144,12 @@ def _org_dict(tenant: models.Tenant) -> dict:
             if settings.get("require_approvals") is not None else get_settings().require_approvals,
         },
         "limits": plan["limits"], "features": plan["features"],
+        "identity_providers": {
+            "webauthn_enabled": True,
+            "saml_enabled": bool(get_settings().saml_enabled),
+            "oidc_enabled": bool(get_settings().oidc_issuer and get_settings().oidc_client_id),
+            "scim_enabled": bool(getattr(get_settings(), "scim_enabled", False)),
+        },
         "created_at": iso(tenant.created_at),
     }
 

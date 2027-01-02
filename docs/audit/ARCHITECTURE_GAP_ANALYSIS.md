@@ -46,14 +46,14 @@ Severity model: **critical** (can produce wrong security verdict or break eviden
 
 - **Location**: `backend/app/observability/otel.py` (export only); no ingestion/import of OTel traces as provenance events.
 - **Impact**: teams instrumenting with OTel GenAI semantic conventions cannot feed AegisTrace automatically; only the AegisTrace SDK wrappers produce model/tool steps.
-- **Proposed**: optional OTLP/HTTP trace receiver endpoint (tenant-scoped, HMAC/bearer authenticated, mapped to `step.ended`/`component.observed` events) — size M, deferred (needs schema design + tests).
-- **Status**: open.
+- **Update (2027-01-02 evening)**: implemented opt-in `POST /api/v1/ingest/otlp/v1/traces` (`AEGISTRACE_OTEL_INGEST_ENABLED=true`, `backend/app/collect/otlp.py`): maps GenAI/MCP/tool/retrieval spans to one execution per trace, hashed content-like attributes, bounded; 4 tests (`test_otlp_ingest.py`). Limitations: no gRPC/protobuf OTLP, structural provenance only.
+- **Status**: CLOSED (HTTP JSON receiver + tests).
 
 ## AG-006 (low) — Duplicate AI-summary disclaimer (stored text + UI footer)
 
 - **Location**: `backend/app/investigations/ai.py` (`DISCLAIMER` inside response) and `frontend/components/InvestigationDetailClient.tsx:307`
-- **Proposed**: render stored `disclaimer` only in UI, or keep one; cosmetic.
-- **Status**: open (low).
+- **Update (2027-01-02 evening)**: verified false positive — the UI renders the single `aiSummary.disclaimer` field from the response; there is no duplicated disclaimer text.
+- **Status**: CLOSED (not an issue).
 
 ## AG-007 (low) — SDK version string lags backend (`sdk/aegistrace/__init__.py` = `0.10.1`, `sdk-ts` VERSION = `0.10.1`)
 
