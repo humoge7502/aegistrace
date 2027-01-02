@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+
+import { runAssertion, webauthnSupported } from "@/lib/webauthn";
 
 export default function LoginForm({
   oidcEnabled = false,
@@ -11,7 +13,7 @@ export default function LoginForm({
   initialError?: string | null;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"key" | "password">("key");
+  const [mode, setMode] = useState<"key" | "password" | "passkey">("key");
   const [apiKey, setApiKey] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,6 +21,45 @@ export default function LoginForm({
   const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
+  const passkeyAvailable = useSyncExternalStore(
+    () => () => {},
+    () => webauthnSupported(),
+    () => false,
+  );
+
+  async function passkeySignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const optRes = await fetch("/api/webauthn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login-options", email: email.trim() || undefined }),
+      });
+      const optBody = await optRes.json();
+      if (!optRes.ok) {
+        setError(typeof optBody.detail === "string" ? optBody.detail : "could not start passkey sign-in");
+        return;
+      }
+      const assertion = await runAssertion(optBody.options);
+      const res = await fetch("/api/webauthn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login-verify", credential: assertion }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.ok) {
+        setError(body.error ?? "passkey sign-in failed");
+        return;
+      }
+      router.push("/app");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "passkey sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -84,8 +125,50 @@ export default function LoginForm({
         >
           Email &amp; password
         </button>
+        {passkeyAvailable ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "passkey"}
+            onClick={() => { setMode("passkey"); setNeedsTotp(false); setTotpCode(""); setError(null); }}
+            className={`flex-1 rounded-md px-3 py-1.5 font-medium transition-colors ${
+              mode === "passkey" ? "bg-surface-2 text-ink" : "text-ink-faint hover:text-ink-dim"
+            }`}
+          >
+            Passkey
+          </button>
+        ) : null}
       </div>
 
+      {mode === "passkey" ? (
+        <form onSubmit={passkeySignIn} className="mt-3 rounded-[10px] border border-hairline bg-surface p-5">
+          <label htmlFor="passkey-email" className="microlabel">Email (optional — narrows to your passkeys)</label>
+          <input
+            id="passkey-email"
+            type="email"
+            autoComplete="username webauthn"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+            className="mt-2 w-full rounded-lg border border-hairline bg-canvas px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-ink-faint focus:border-accent/60"
+          />
+          {error ? (
+            <p id="login-error" role="alert" className="mt-3 rounded-lg border border-untrust/40 bg-untrust/10 px-3 py-2 text-xs text-untrust">
+              {error}
+            </p>
+          ) : null}
+          <button
+            type="submit"
+            disabled={busy}
+            className="mt-4 w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {busy ? "Waiting for authenticator…" : "Sign in with passkey"}
+          </button>
+          <p className="mono mt-4 text-center text-[10px] text-ink-faint">
+            phishing-resistant · hardware or platform authenticator · server-verified origin
+          </p>
+        </form>
+      ) : (
       <form onSubmit={submit} className="mt-3 rounded-[10px] border border-hairline bg-surface p-5">
         {mode === "key" ? (
           <>
@@ -162,6 +245,7 @@ export default function LoginForm({
           credentials validated server-side · httpOnly cookie · no client-side secrets
         </p>
       </form>
+      )}
 
       {oidcEnabled ? (
         <>

@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 
+import { runRegistration, webauthnSupported } from "@/lib/webauthn";
 import { fmtDate } from "@/lib/trust";
+
+export type PasskeyRow = {
+  id: string; credential_id: string; name: string; transports: string[];
+  aaguid: string; backed_up: boolean; sign_count: number;
+  created_at: string | null; last_used_at: string | null;
+};
 
 export type ApiKeyRow = {
   id: string; name: string; prefix: string; role: string; description: string | null;
@@ -82,6 +89,79 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [mfaPassword, setMfaPassword] = useState("");
   const [mfaNote, setMfaNote] = useState<string | null>(null);
+  const [passkeys, setPasskeys] = useState<PasskeyRow[]>([]);
+  const [passkeyName, setPasskeyName] = useState("Security key");
+  const [passkeyNote, setPasskeyNote] = useState<string | null>(null);
+  const [passkeySupported, setPasskeySupported] = useState(false);
+  const [idp, setIdp] = useState<{ webauthn: boolean; saml: boolean; oidc: string | null; sp_entity_id: string | null; acs_url: string | null } | null>(null);
+
+  async function loadProviders() {
+    setBusy(true); setError(null);
+    try {
+      const [w, s, o] = await Promise.all([
+        fetch("/api/v1/auth/webauthn/config", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/v1/auth/saml/config", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/v1/auth/oidc/config", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      ]);
+      setIdp({
+        webauthn: Boolean(w.enabled),
+        saml: Boolean(s.enabled),
+        sp_entity_id: s.sp_entity_id ?? null,
+        acs_url: s.acs_url ?? null,
+        oidc: o.enabled ? (o.issuer ?? "configured") : null,
+      });
+    } finally { setBusy(false); }
+  }
+
+  async function loadPasskeys() {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch("/api/webauthn", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "passkeys" }),
+      });
+      const body = await res.json();
+      if (res.ok) setPasskeys(Array.isArray(body) ? body : []);
+      setPasskeySupported(webauthnSupported());
+    } finally { setBusy(false); }
+  }
+
+  async function enrollPasskey() {
+    setBusy(true); setError(null); setPasskeyNote(null);
+    try {
+      const optRes = await fetch("/api/webauthn", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "register-options" }),
+      });
+      const optBody = await optRes.json();
+      if (!optRes.ok) {
+        setError(typeof optBody.detail === "string" ? optBody.detail : "could not start passkey enrolment");
+        return;
+      }
+      const credential = await runRegistration(optBody.options);
+      const res = await fetch("/api/webauthn", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "register-verify", credential, name: passkeyName.trim() || "passkey" }),
+      });
+      const body = await res.json();
+      if (!res.ok) { setError(typeof body.detail === "string" ? body.detail : "passkey enrolment failed"); return; }
+      setPasskeyNote("Passkey enrolled. You can now sign in with it on the login page.");
+      await loadPasskeys();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "passkey enrolment failed");
+    } finally { setBusy(false); }
+  }
+
+  async function deletePasskey(id: string) {
+    setBusy(true); setError(null);
+    try {
+      await fetch("/api/webauthn", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete-passkey", id }),
+      });
+      setPasskeys((ps) => ps.filter((p) => p.id !== id));
+    } finally { setBusy(false); }
+  }
   const [keys, setKeys] = useState(initialKeys);
   const [keyName, setKeyName] = useState("");
   const [keyRole, setKeyRole] = useState("agent");
@@ -401,6 +481,85 @@ export default function AdminClient({ org: initialOrg, keys: initialKeys, usage,
             </div>
           ) : null}
           {mfaNote ? <p className="text-ink-dim">{mfaNote}</p> : null}
+        </div>
+      </section>
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
+          <h2 className="microlabel">My security · passkeys (WebAuthn)</h2>
+          <button type="button" disabled={busy} onClick={loadPasskeys}
+            className="rounded border border-hairline px-2.5 py-1 text-[10px] text-ink-dim hover:text-ink disabled:opacity-40">
+            load my passkeys
+          </button>
+        </header>
+        <div className="space-y-3 p-4 text-xs">
+          {me && me.auth_type !== "session" ? (
+            <p className="text-ink-faint">Sign in as a console user (email + password or passkey) to manage passkeys here; API keys cannot enrol passkeys.</p>
+          ) : null}
+          {passkeys.length > 0 ? (
+            <ul className="space-y-2">
+              {passkeys.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-surface-2 px-3 py-2">
+                  <span className="font-medium text-ink">{p.name}</span>
+                  <span className="mono text-[10px] text-ink-faint">sign_count {p.sign_count}</span>
+                  <span className="text-[10px] text-ink-faint">created {fmtDate(p.created_at)}</span>
+                  {p.last_used_at ? <span className="text-[10px] text-ink-faint">last used {fmtDate(p.last_used_at)}</span> : null}
+                  <button type="button" disabled={busy} onClick={() => deletePasskey(p.id)}
+                    className="ml-auto rounded border border-untrust/40 px-2 py-0.5 text-[10px] text-untrust disabled:opacity-40">
+                    remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-ink-faint">No passkeys loaded. Click &quot;load my passkeys&quot; or enrol a new passkey below.</p>
+          )}
+          {passkeySupported ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 text-ink-dim">passkey name
+                <input value={passkeyName} onChange={(e) => setPasskeyName(e.target.value)}
+                  className="w-44 rounded border border-hairline bg-canvas px-2 py-1 text-sm outline-none focus:border-accent/60" />
+              </label>
+              <button type="button" disabled={busy} onClick={enrollPasskey}
+                className="rounded border border-accent/40 bg-accent/10 px-2.5 py-1.5 font-semibold text-accent disabled:opacity-40">
+                Enrol passkey
+              </button>
+            </div>
+          ) : (
+            <p className="text-ink-faint">This browser does not support WebAuthn passkeys.</p>
+          )}
+          {passkeyNote ? <p className="text-trust">{passkeyNote}</p> : null}
+        </div>
+      </section>
+
+      <section className="rounded-[10px] border border-hairline bg-surface">
+        <header className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
+          <h2 className="microlabel">Identity providers (status)</h2>
+          <button type="button" disabled={busy} onClick={loadProviders}
+            className="rounded border border-hairline px-2.5 py-1 text-[10px] text-ink-dim hover:text-ink disabled:opacity-40">
+            check providers
+          </button>
+        </header>
+        <div className="space-y-2 p-4 text-xs">
+          {!idp ? (
+            <p className="text-ink-faint">Check which federated identity providers are configured (WebAuthn passkeys, OIDC, SAML 2.0 SP). SCIM provisioning is enabled at the backend deployment level (`AEGISTRACE_SCIM_ENABLED`) for Enterprise tenants.</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className="rounded border border-hairline bg-surface-2 p-2">
+                <div className="microlabel">WebAuthn / passkeys</div>
+                <div className={idp.webauthn ? "text-trust" : "text-ink-faint"}>{idp.webauthn ? "enabled" : "disabled"}</div>
+              </div>
+              <div className="rounded border border-hairline bg-surface-2 p-2">
+                <div className="microlabel">OIDC SSO</div>
+                <div className={idp.oidc ? "text-trust" : "text-ink-faint"}>{idp.oidc ?? "not configured"}</div>
+              </div>
+              <div className="rounded border border-hairline bg-surface-2 p-2">
+                <div className="microlabel">SAML 2.0 SP</div>
+                <div className={idp.saml ? "text-trust" : "text-ink-faint"}>{idp.saml ? "enabled" : "not configured"}</div>
+                {idp.saml && idp.acs_url ? <div className="mono mt-1 break-all text-[10px] text-ink-faint">ACS: {idp.acs_url}</div> : null}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

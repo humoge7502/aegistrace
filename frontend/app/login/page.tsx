@@ -66,8 +66,8 @@ export default async function LoginPage({
           </div>
           <h1 className="display-md">Sign in</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-dim">
-            Sign in with a per-tenant API key, a user account (email + password), or
-            single sign-on when SSO is configured. The bootstrap admin key is printed once
+            Sign in with a per-tenant API key, a user account (email + password), a passkey,
+            or single sign-on when SSO is configured. The bootstrap admin key is printed once
             when the backend first starts; agent keys (ingest-only) cannot read the console.
           </p>
           <LoginForm oidcEnabled={oidcEnabled} initialError={params?.error ?? null} />
