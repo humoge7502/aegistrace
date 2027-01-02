@@ -218,6 +218,19 @@ def test_retention_cleans_expired_identity_artifacts(client, provisioned):
         db.add(models.OidcState(state="stale-state", nonce="n", code_verifier="v",
                                 redirect_uri="http://localhost/cb",
                                 expires_at=datetime.now(timezone.utc) - timedelta(hours=1)))
+        # v0.11.0: expired WebAuthn challenges + SAML rows must also be pruned while live ones stay
+        db.add(models.WebAuthnChallenge(
+            challenge="expired-challenge", kind="register", rp_id="localhost",
+            origin="http://localhost", expires_at=datetime.now(timezone.utc) - timedelta(minutes=10)))
+        db.add(models.WebAuthnChallenge(
+            challenge="live-challenge", kind="authenticate", rp_id="localhost",
+            origin="http://localhost", expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)))
+        db.add(models.SamlState(
+            request_id="expired-saml", relay_state=None,
+            expires_at=datetime.now(timezone.utc) - timedelta(hours=1)))
+        db.add(models.SamlState(
+            request_id="live-saml", relay_state="/app",
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)))
         db.commit()
 
     dry = client.post("/api/v1/admin/retention/run?dry_run=true", headers=admin)
@@ -234,6 +247,8 @@ def test_retention_cleans_expired_identity_artifacts(client, provisioned):
     result = run.json()
     assert result["deleted_sessions_total"] >= 1
     assert result["expired_oidc_states"] >= 1
+    assert result["expired_webauthn_challenges"] >= 1
+    assert result["expired_saml_states"] >= 1
 
     with client.app.state.session_factory() as db:
         hashes = {s.token_hash for s in db.query(models.UserSession).all()}
@@ -241,6 +256,10 @@ def test_retention_cleans_expired_identity_artifacts(client, provisioned):
         assert hashlib.sha256(stale.encode()).hexdigest() not in hashes
         assert hashlib.sha256(live.encode()).hexdigest() in hashes  # unexpired session kept
         assert states == []
+        assert db.get(models.WebAuthnChallenge, "expired-challenge") is None
+        assert db.get(models.WebAuthnChallenge, "live-challenge") is not None
+        assert db.get(models.SamlState, "expired-saml") is None
+        assert db.get(models.SamlState, "live-saml") is not None
     # live session still works
     assert client.get("/api/v1/auth/me", headers={"X-API-Key": live}).status_code == 200
 

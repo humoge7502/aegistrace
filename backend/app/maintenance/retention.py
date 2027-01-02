@@ -108,16 +108,32 @@ def run_retention(session: Session, *, tenant_id: uuid.UUID | None = None,
     expired_states = session.execute(
         select(models.OidcState).where(models.OidcState.expires_at < now_utc)
     ).scalars().all()
-    deleted_states = 0
+    # Expired identity ceremony artefacts (v0.11.0): abandoned WebAuthn challenges and
+    # SAML request/assertion-replay rows otherwise accumulate forever. Assertion-replay
+    # markers are kept 24h past expiry (their expires_at is already +24h).
+    expired_challenges = session.execute(
+        select(models.WebAuthnChallenge).where(models.WebAuthnChallenge.expires_at < now_utc)
+    ).scalars().all()
+    expired_saml = session.execute(
+        select(models.SamlState).where(models.SamlState.expires_at < now_utc)
+    ).scalars().all()
+    deleted_states = deleted_challenges = deleted_saml = 0
     if not dry_run:
         for st in expired_states:
             session.delete(st)
-        deleted_states = len(expired_states)
+        for ch in expired_challenges:
+            session.delete(ch)
+        for sm in expired_saml:
+            session.delete(sm)
+        deleted_states, deleted_challenges, deleted_saml = (
+            len(expired_states), len(expired_challenges), len(expired_saml))
         session.flush()
     return {"dry_run": dry_run, "tenants": results,
             "deleted_total": sum(r["deleted_events"] for r in results),
             "deleted_sessions_total": sum(r["deleted_sessions"] for r in results),
-            "expired_oidc_states": len(expired_states) if dry_run else deleted_states}
+            "expired_oidc_states": len(expired_states) if dry_run else deleted_states,
+            "expired_webauthn_challenges": len(expired_challenges) if dry_run else deleted_challenges,
+            "expired_saml_states": len(expired_saml) if dry_run else deleted_saml}
 
 
 def erase_execution(session: Session, tenant_id: uuid.UUID, execution: models.Execution,

@@ -1,0 +1,41 @@
+[
+  {
+    "name": "simple_string",
+    "input": "hello world",
+    "sha256": "sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+  },
+  {
+    "name": "empty_string",
+    "input": "",
+    "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "canonical_object_key_order",
+    "input": {
+      "b": 1,
+      "a": 2,
+      "nested": {
+        "z": true,
+        "y": null
+      }
+    },
+    "sha256": "sha256:863a45d24a95126b63743ceeb97b128146fe53fb022623ecb77c917849603f4d",
+    "canonical_json_sha256": "sha256:863a45d24a95126b63743ceeb97b128146fe53fb022623ecb77c917849603f4d",
+    "canonical_json": "{\"a\":2,\"b\":1,\"nested\":{\"y\":null,\"z\":true}}"
+  },
+  {
+    "name": "unicode_string",
+    "input": "héllo — 世界 🌍",
+    "sha256": "sha256:e5cba050fccd5c0bb055ebef890b44f96a744a16e886fe39ef5d66e6dbe84362"
+  },
+  {
+    "name": "document_refs_input",
+    "input": {
+      "role": "system",
+      "content": "You are a helpful agent."
+    },
+    "sha256": "sha256:cc57bc83f687fd4eda3013f65b1afed0e113c2ded355adeb23ff30925cb31449",
+    "canonical_json_sha256": "sha256:cc57bc83f687fd4eda3013f65b1afed0e113c2ded355adeb23ff30925cb31449",
+    "canonical_json": "{\"content\":\"You are a helpful agent.\",\"role\":\"system\"}"
+  }
+]
